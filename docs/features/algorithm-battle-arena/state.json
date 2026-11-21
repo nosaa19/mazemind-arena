@@ -3,30 +3,46 @@
   "slug": "algorithm-battle-arena",
   "title": "MazeMind Arena — Algorithm Battle Arena (GM Control Center slice)",
   "created_at": "2026-11-21T00:00:00Z",
-  "updated_at": "2026-11-21T15:07:39.273Z",
+  "updated_at": "2026-11-21T17:18:51.615Z",
   "repo_root": ".",
   "mode": "full",
   "git": {
     "branch": "feature/algorithm-battle-arena",
     "base_sha": "327886249d38150da7fa66a36408ef2364ee1a3c",
     "dirty_at_kickoff": false,
-    "dirty_resolution": "n/a"
+    "dirty_resolution": "n/a",
+    "head_sha_at_last_phase": "9aeb48f9851beab51df3ccf04ed50cbafb86111d"
   },
   "stack": {
     "languages": [
-      "JavaScript"
+      "JavaScript (plain ESM + JSDoc)"
     ],
-    "frameworks": [],
+    "frameworks": [
+      "Vite",
+      "Vitest",
+      "ESLint"
+    ],
     "package_managers": [
       "npm"
     ],
     "monorepo_apps": [],
-    "verify_recipe_source": "none-found",
-    "verify_commands": [],
-    "test_cmd": "",
-    "lint_cmd": "",
-    "build_cmd": "",
-    "run_cmd": ""
+    "verify_recipe_source": "test-runner",
+    "verify_commands": [
+      "npm ci",
+      "npm run lint",
+      "npm test",
+      "npm run build",
+      "npm run check:naming"
+    ],
+    "test_cmd": "npm test",
+    "lint_cmd": "npm run lint",
+    "build_cmd": "npm run build",
+    "run_cmd": "npm start",
+    "node": {
+      "pinned": "26 (.nvmrc, latest LTS Lithium)",
+      "floor": ">=22.13.0",
+      "note": "floor = highest dependency minimum (ESLint 10 needs ^22.13.0)"
+    }
   },
   "phases": [
     {
@@ -53,16 +69,38 @@
         "decision": "approve",
         "notes": "Approved PRD rev 2 as-is. Q26: one-step undo, no Redo (cleared by Start/Restart/Load/New map). Q27: MIT copyright line \"Copyright (c) 2026 MazeMind Arena contributors\".",
         "at": "2026-11-21T15:07:39.273Z"
-      }
+      },
+      "commit_sha": "9aeb48f9851beab51df3ccf04ed50cbafb86111d"
     },
     {
       "name": "planning",
-      "status": "in_progress",
-      "revision_count": 0
+      "status": "approved",
+      "revision_count": 0,
+      "agent": "squad-architect, squad-pm",
+      "artifacts": [
+        "02-planning/architecture.md",
+        "02-planning/api-contract.md",
+        "02-planning/data-model.md",
+        "02-planning/test-strategy.md",
+        "02-planning/adr/001-language-plain-esm-jsdoc.md",
+        "02-planning/adr/002-ui-vanilla-vite-canvas.md",
+        "02-planning/adr/003-npm-node-26.md",
+        "02-planning/adr/004-sandbox-blob-worker.md",
+        "02-planning/adr/005-lint-boundaries.md",
+        "02-planning/adr/006-prng-mulberry32-counter.md",
+        "02-planning/adr/007-map-format-v1.md",
+        "02-planning/adr/008-runtime-callback-model.md",
+        "02-planning/task-breakdown.md"
+      ],
+      "gate": {
+        "decision": "approve",
+        "notes": "Approved planning docs. Node: pin 26 LTS, support >=22.13 (owner asked for latest stable; floor raised from 22.12 because ESLint 10 needs ^22.13.0). OQ-P2: owner runs the sandbox spike page in Chrome/Firefox/Safari/Edge when BE-1 lands. OQ-P3: owner will enable GitHub private vulnerability reporting and a branch rule requiring CI on main before merge. Accepted tech calls: AC-82 realised as composeAgentScript+harness.js (no eval), TB-1(a) .md allowed in ui/dom imports, TB-2(a) optional deps for createWorkerExecutorFactory, crash thrash guard (3 crash-recoveries -> crashed/Error).",
+        "at": "2026-11-21T17:18:51.615Z"
+      }
     },
     {
       "name": "developing",
-      "status": "pending",
+      "status": "in_progress",
       "revision_count": 0
     },
     {
@@ -77,9 +115,58 @@
     }
   ],
   "ownership": {
-    "backend": [],
-    "frontend": [],
-    "shared": [],
+    "backend": [
+      "engine/index.js",
+      "engine/core/**",
+      "runtime/**",
+      "browser/platform/**",
+      "browser/sandbox/**",
+      "examples/*.js",
+      "maps/**",
+      "docs/algorithm-api.md",
+      "docs/map-format.md",
+      "spike/**",
+      "test/support/**",
+      "test/fixtures/**",
+      "test/engine/**",
+      "test/runtime/**",
+      "test/sandbox/**",
+      "test/examples/**"
+    ],
+    "frontend": [
+      "index.html",
+      "ui/model/**",
+      "ui/dom/**",
+      "browser/storage/**",
+      "browser/files/**",
+      "test/ui/**"
+    ],
+    "shared": [
+      "package.json",
+      "package-lock.json",
+      ".nvmrc",
+      ".npmrc",
+      ".gitignore",
+      ".gitattributes",
+      ".editorconfig",
+      "eslint.config.js",
+      "vite.config.js",
+      "vitest.config.js",
+      "scripts/eslint/import-boundary.js",
+      "scripts/check-naming.mjs",
+      "test/lint/boundaries.test.js",
+      ".github/workflows/ci.yml",
+      ".github/pull_request_template.md",
+      "LICENSE",
+      "README.md",
+      "CONTRIBUTING.md",
+      "SECURITY.md",
+      "CREDITS.md",
+      "engine/contract/constants.js",
+      "engine/contract/types.js",
+      "examples/catalog.json",
+      "docs/features/algorithm-battle-arena/state.json"
+    ],
     "parallel_safe": false,
     "violations": []
   },
@@ -211,9 +298,41 @@
         "Handle + contributors"
       ],
       "answer": "Copyright (c) 2026 MazeMind Arena contributors"
+    },
+    {
+      "id": "OQ-P1",
+      "phase": "planning",
+      "question": "Node floor/version (Node 20 EOL; Vitest 5 needs >=22.12)",
+      "options": [
+        "Pin 26, support 22.12+",
+        "Pin 24, support 22.12+",
+        "Pin 26, require 26+"
+      ],
+      "answer": "Pin 26 (.nvmrc), support >=22.13.0 (raised from 22.12 because ESLint 10 needs ^22.13.0), Vitest ^5.1.1; CI 3 OSes on 26 + ubuntu floor job on 22.13. Owner chose 2026-11-22; Node 26.13.1 installed via nvm (default left at 20)."
+    },
+    {
+      "id": "OQ-P2",
+      "phase": "planning",
+      "question": "Who runs the sandbox spike in 4 browsers",
+      "options": [],
+      "answer": "Owner runs it when BE-1 lands; only browser/sandbox/** waits"
+    },
+    {
+      "id": "OQ-P3",
+      "phase": "planning",
+      "question": "GitHub repo settings",
+      "options": [],
+      "answer": "Owner enables private vulnerability reporting + branch rule requiring CI on main before merge"
+    },
+    {
+      "id": "TECH",
+      "phase": "planning",
+      "question": "AC-82 reading, TB-1, TB-2, crash thrash guard",
+      "options": [],
+      "answer": "All accepted as recommended"
     }
   ],
   "deps_installed": [],
   "external": {},
-  "next_action": "Planning: dispatch squad-architect to write 02-planning/{architecture,api-contract,data-model,test-strategy}.md + ADRs (incl. framework, JS vs TS, sandbox spike plan, exact verify commands), with the three-bucket ownership table and parallel_safe judgement."
+  "next_action": "Developing: orchestrator writes the 24 SHARED files (task-breakdown SH-1..SH-7), runs npm install on Node 26, gets npm ci/lint/test/check:naming green (SH-8), snapshots git status, then dispatches squad-backend (BE-1 spike first)."
 }
