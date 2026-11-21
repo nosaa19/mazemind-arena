@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "slug": "algorithm-battle-arena",
+  "title": "MazeMind Arena — Algorithm Battle Arena (GM Control Center slice)",
+  "created_at": "2026-11-21T00:00:00Z",
+  "updated_at": "2026-11-21T15:07:39.273Z",
+  "repo_root": ".",
+  "mode": "full",
+  "git": {
+    "branch": "feature/algorithm-battle-arena",
+    "base_sha": "327886249d38150da7fa66a36408ef2364ee1a3c",
+    "dirty_at_kickoff": false,
+    "dirty_resolution": "n/a"
+  },
+  "stack": {
+    "languages": [
+      "JavaScript"
+    ],
+    "frameworks": [],
+    "package_managers": [
+      "npm"
+    ],
+    "monorepo_apps": [],
+    "verify_recipe_source": "none-found",
+    "verify_commands": [],
+    "test_cmd": "",
+    "lint_cmd": "",
+    "build_cmd": "",
+    "run_cmd": ""
+  },
+  "phases": [
+    {
+      "name": "recon",
+      "status": "approved",
+      "revision_count": 0,
+      "agent": "orchestrator",
+      "artifacts": [
+        "00-recon/codebase-map.md",
+        "00-recon/source-prd.md"
+      ]
+    },
+    {
+      "name": "grooming",
+      "status": "approved",
+      "revision_count": 0,
+      "agent": "squad-pm",
+      "artifacts": [
+        "01-grooming/prd.md",
+        "01-grooming/review-findings.md",
+        "01-grooming/open-questions.md"
+      ],
+      "gate": {
+        "decision": "approve",
+        "notes": "Approved PRD rev 2 as-is. Q26: one-step undo, no Redo (cleared by Start/Restart/Load/New map). Q27: MIT copyright line \"Copyright (c) 2026 MazeMind Arena contributors\".",
+        "at": "2026-11-21T15:07:39.273Z"
+      }
+    },
+    {
+      "name": "planning",
+      "status": "in_progress",
+      "revision_count": 0
+    },
+    {
+      "name": "developing",
+      "status": "pending",
+      "revision_count": 0
+    },
+    {
+      "name": "testing",
+      "status": "pending",
+      "revision_count": 0
+    },
+    {
+      "name": "release",
+      "status": "pending",
+      "revision_count": 0
+    }
+  ],
+  "ownership": {
+    "backend": [],
+    "frontend": [],
+    "shared": [],
+    "parallel_safe": false,
+    "violations": []
+  },
+  "open_questions": [
+    {
+      "id": "K1",
+      "phase": "recon",
+      "question": "Scope of this squad run",
+      "options": [
+        "GM Control Center slice (PRD 1-3, browser-only)",
+        "Slice + server engine",
+        "Full MVP 1-6",
+        "Engine + algorithms only"
+      ],
+      "answer": "GM Control Center slice (PRD 1-3, browser-only)"
+    },
+    {
+      "id": "K2",
+      "phase": "recon",
+      "question": "Name for the PRD's 'Pac-Man' role (no Pac-Man name/art/look will ship)",
+      "options": [
+        "Runner",
+        "Collector",
+        "Forager"
+      ],
+      "answer": "Runner"
+    },
+    {
+      "id": "K3",
+      "phase": "recon",
+      "question": "Add a test runner as the locked verification recipe?",
+      "options": [
+        "Yes, Vitest",
+        "No test runner"
+      ],
+      "answer": "Yes, Vitest (plus build + lint); exact commands fixed in Planning"
+    },
+    {
+      "id": "K4",
+      "phase": "recon",
+      "question": "Create feature branch?",
+      "options": [
+        "Create feature/algorithm-battle-arena",
+        "Stay on main"
+      ],
+      "answer": "Create feature/algorithm-battle-arena"
+    },
+    {
+      "id": "K5",
+      "phase": "recon",
+      "question": "Repo visibility (volunteered by owner)",
+      "options": [],
+      "answer": "Public repo, open to outside contributors — docs are public; needs licence, CONTRIBUTING, CI-runnable checks"
+    },
+    {
+      "id": "Q1",
+      "phase": "grooming",
+      "question": "Licence",
+      "options": [],
+      "answer": "MIT, contributions under same licence, no CLA"
+    },
+    {
+      "id": "NQ6",
+      "phase": "grooming",
+      "question": "Run sizing",
+      "options": [],
+      "answer": "One run, trimmed: defer AC-66/67/68; done = automated ACs green + owner-run manual QA checklist in 4 browsers"
+    },
+    {
+      "id": "NQ1",
+      "phase": "grooming",
+      "question": "Decision timeout vs persistent student state",
+      "options": [],
+      "answer": "Fallback on overrun, keep context/state; kill only at max(1s,10x timeout), recreate + init(reason recovered); disable after 3 consecutive kills"
+    },
+    {
+      "id": "G1",
+      "phase": "grooming",
+      "question": "Student file contract (owner asked for one JS file per role)",
+      "options": [],
+      "answer": "Single plain script per role, no import/require, 256 KB bytes, top-level vars persist per game, optional init(state), seeded Math.random/crypto, timers removed, Date/performance native; reserved names decideMove/init/Arena; NO helper library in v1"
+    },
+    {
+      "id": "Q4",
+      "phase": "grooming",
+      "question": "Collision rules",
+      "options": [],
+      "answer": "Swaps count; Runner caught -> both respawn; vulnerable Virus caught -> only Virus respawns; occupied spawn -> nearest free cell"
+    },
+    {
+      "id": "Q3",
+      "phase": "grooming",
+      "question": "Number of Viruses",
+      "options": [],
+      "answer": "Exactly one; viruses[] stays an array"
+    },
+    {
+      "id": "Q12",
+      "phase": "grooming",
+      "question": "Real-browser test automation",
+      "options": [],
+      "answer": "Vitest + manual checklist; no Playwright/browser mode"
+    },
+    {
+      "id": "BATCH",
+      "phase": "grooming",
+      "question": "Remaining ~30 questions (Q2,Q5-Q11,Q13-Q25,OQ-1,OQ-2,FQ1-FQ5,NQ5,NQ7)",
+      "options": [],
+      "answer": "Accept all recommended defaults; see 01-grooming/open-questions.md"
+    },
+    {
+      "id": "Q26",
+      "phase": "grooming",
+      "question": "Undo depth",
+      "options": [
+        "One step, no Redo",
+        "Multi-step, no Redo",
+        "Multi-step + Redo"
+      ],
+      "answer": "One step, no Redo"
+    },
+    {
+      "id": "Q27",
+      "phase": "grooming",
+      "question": "MIT copyright line",
+      "options": [
+        "MazeMind Arena contributors",
+        "GitHub handle",
+        "Handle + contributors"
+      ],
+      "answer": "Copyright (c) 2026 MazeMind Arena contributors"
+    }
+  ],
+  "deps_installed": [],
+  "external": {},
+  "next_action": "Planning: dispatch squad-architect to write 02-planning/{architecture,api-contract,data-model,test-strategy}.md + ADRs (incl. framework, JS vs TS, sandbox spike plan, exact verify commands), with the three-bucket ownership table and parallel_safe judgement."
+}
