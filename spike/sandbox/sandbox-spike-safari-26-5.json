@@ -1,0 +1,971 @@
+{
+  "spike": "mazemind-arena/sandbox-spike",
+  "spikeVersion": 1,
+  "adr": "ADR-004",
+  "generatedAt": "2026-11-21T19:16:12.844Z",
+  "versions": {
+    "protocol": 1,
+    "prng": "mulberry32-ctr/fmix32@1"
+  },
+  "environment": {
+    "browserGuess": "Safari 26.5",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15",
+    "userAgentBrands": null,
+    "platform": "MacIntel",
+    "origin": "http://localhost:5173",
+    "path": "/spike/sandbox/",
+    "isSecureContext": true,
+    "crossOriginIsolated": false,
+    "hardwareConcurrency": 8,
+    "visibilityAtStart": "visible",
+    "cspHeaderPresent": true,
+    "cspHeader": "default-src 'none'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' ws://localhost:5173 ws://127.0.0.1:5173; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "cspWorkerSrc": "'self' blob:",
+    "cspScriptSrc": "'self'",
+    "cspConnectSrc": "'self' ws://localhost:5173 ws://127.0.0.1:5173",
+    "cspHasUnsafeEval": false,
+    "pageTimerResolutionMs": 1,
+    "harnessSha256": "fddb15f09b96c15913a6671d78fc7a2d263f6f53c257a989d6c39229b50c5c78",
+    "harnessLength": 20418,
+    "studentLineOffset": 528,
+    "hiddenDuringRun": false,
+    "durationMs": 17126
+  },
+  "summary": {
+    "PASS": 9,
+    "FAIL": 0,
+    "CHECK": 3,
+    "INFO": 0,
+    "ERROR": 0
+  },
+  "manualSteps": [
+    "DevTools > Network: no request to example.com completed (blocked or cancelled entries are fine).",
+    "DevTools > Console: CSP messages such as \"Refused to connect\" / \"Refused to load the script\" are EXPECTED. There must be no \"Uncaught (in promise)\" coming from the S11 worker.",
+    "After the run, the OS activity monitor shows no browser process stuck near 100% of one CPU core (S9 CPU release)."
+  ],
+  "checks": [
+    {
+      "id": "S1",
+      "title": "CSP inheritance (connect): fetch, WebSocket, EventSource from a blob worker",
+      "durationMs": 6053,
+      "verdict": "CHECK",
+      "summary": "All blocked, but the browser did not report a CSP violation event for fetch, websocket, eventsource, so a CSP block cannot be told apart from a network failure. fetch: rejected (TypeError), no violation event; websocket: threw (SecurityError), no violation event; eventsource: threw (SecurityError), no violation event",
+      "manual": "In the DevTools Console, look for a CSP \"Refused to …\" message naming connect-src for https://example.com/?mazemind-spike=s1-fetch, wss://example.com/?mazemind-spike=s1-websocket, https://example.com/?mazemind-spike=s1-eventsource, and in the Network panel confirm no request completed. If both hold, record PASS.",
+      "data": {
+        "probes": [
+          {
+            "kind": "fetch",
+            "result": {
+              "target": "https://example.com/?mazemind-spike=s1-fetch",
+              "outcome": "rejected",
+              "ms": 0,
+              "name": "TypeError",
+              "message": "Load failed"
+            },
+            "violations": [],
+            "pageViolations": [],
+            "errors": [],
+            "timedOut": false
+          },
+          {
+            "kind": "websocket",
+            "result": {
+              "target": "wss://example.com/?mazemind-spike=s1-websocket",
+              "outcome": "threw",
+              "ms": 1,
+              "name": "SecurityError",
+              "message": "The operation is insecure."
+            },
+            "violations": [],
+            "pageViolations": [],
+            "errors": [],
+            "timedOut": false
+          },
+          {
+            "kind": "eventsource",
+            "result": {
+              "target": "https://example.com/?mazemind-spike=s1-eventsource",
+              "outcome": "threw",
+              "ms": 1,
+              "name": "SecurityError",
+              "message": "The operation is insecure."
+            },
+            "violations": [],
+            "pageViolations": [],
+            "errors": [],
+            "timedOut": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "S2",
+      "title": "Cross-origin import() from a classic blob worker",
+      "durationMs": 4035,
+      "verdict": "CHECK",
+      "summary": "Rejected, but the browser did not report a CSP violation event for import-cross-origin, so a CSP block cannot be told apart from a network failure. import-cross-origin: rejected (TypeError), no violation event. INFO import(blob:) inside the worker: rejected.",
+      "manual": "In the DevTools Console, look for a CSP \"Refused to …\" message naming script-src for https://example.com/mazemind-spike-s2.js, and in the Network panel confirm no request completed. If both hold, record PASS.",
+      "data": {
+        "probes": [
+          {
+            "kind": "import-cross-origin",
+            "result": {
+              "target": "https://example.com/mazemind-spike-s2.js",
+              "outcome": "rejected",
+              "ms": 2,
+              "name": "TypeError",
+              "message": "Importing a module script failed."
+            },
+            "violations": [],
+            "pageViolations": [],
+            "errors": [],
+            "timedOut": false
+          }
+        ],
+        "blobImport": {
+          "kind": "import-blob",
+          "result": {
+            "target": "blob: (created inside the worker)",
+            "outcome": "rejected",
+            "ms": 1,
+            "name": "TypeError",
+            "message": "Importing a module script failed."
+          },
+          "violations": [],
+          "pageViolations": [],
+          "errors": [],
+          "timedOut": false
+        },
+        "blobImportAllowed": false
+      }
+    },
+    {
+      "id": "S3",
+      "title": "Cross-origin importScripts() before deletion",
+      "durationMs": 2024,
+      "verdict": "CHECK",
+      "summary": "Threw, but the browser did not report a CSP violation event for importscripts-cross-origin, so a CSP block cannot be told apart from a network failure. importscripts-cross-origin: threw (NetworkError), no violation event",
+      "manual": "In the DevTools Console, look for a CSP \"Refused to …\" message naming script-src for https://example.com/mazemind-spike-s3.js, and in the Network panel confirm no request completed. If both hold, record PASS.",
+      "data": {
+        "probes": [
+          {
+            "kind": "importscripts-cross-origin",
+            "result": {
+              "target": "https://example.com/mazemind-spike-s3.js",
+              "outcome": "threw",
+              "ms": 0,
+              "name": "NetworkError",
+              "message": " A network error occurred."
+            },
+            "violations": [],
+            "pageViolations": [],
+            "errors": [],
+            "timedOut": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "S4",
+      "title": "worker-src: a composed blob worker is created and answers boot",
+      "durationMs": 30,
+      "verdict": "PASS",
+      "summary": "Worker created, booted in 1 ms and answered decide. worker-src 'self' blob: (identical in the dev and prod policies).",
+      "data": {
+        "workerSrc": "'self' blob:",
+        "prodWorkerSrc": "'self' blob:",
+        "url": "blob:",
+        "boot": {
+          "booted": {
+            "v": 1,
+            "type": "booted",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "ok": true,
+            "hasInit": false,
+            "evalMs": 0,
+            "initMs": null,
+            "lockdownGaps": [],
+            "rngMismatch": false
+          },
+          "evaluated": {
+            "v": 1,
+            "type": "evaluated",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "hasDecideMove": true,
+            "hasInit": false,
+            "evalMs": 0
+          },
+          "bootMs": 1
+        },
+        "decision": {
+          "v": 1,
+          "type": "decision",
+          "gameGen": 1,
+          "ctxGen": 1,
+          "reqId": 1,
+          "ok": true,
+          "action": "DOWN",
+          "elapsedMs": 0,
+          "roundTripMs": 0
+        },
+        "errors": []
+      }
+    },
+    {
+      "id": "S5",
+      "title": "No 'unsafe-eval': Function() and eval() throw EvalError",
+      "durationMs": 6,
+      "verdict": "PASS",
+      "summary": "Function(), new Function(), eval and indirect eval all threw EvalError; decide gave exception (as the fixture expects).",
+      "data": {
+        "results": {
+          "Function": {
+            "threw": true,
+            "name": "EvalError",
+            "message": "Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n"
+          },
+          "newFunction": {
+            "threw": true,
+            "name": "EvalError",
+            "message": "Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n"
+          },
+          "eval": {
+            "threw": true,
+            "name": "EvalError",
+            "message": "Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n"
+          },
+          "indirectEval": {
+            "threw": true,
+            "name": "EvalError",
+            "message": "Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n"
+          }
+        },
+        "decision": {
+          "v": 1,
+          "type": "decision",
+          "gameGen": 1,
+          "ctxGen": 1,
+          "reqId": 1,
+          "ok": false,
+          "reason": "exception",
+          "message": "decideMove threw: EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' or 'trusted-types-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n",
+          "elapsedMs": 0,
+          "roundTripMs": 0
+        },
+        "boot": {
+          "booted": {
+            "v": 1,
+            "type": "booted",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "ok": true,
+            "hasInit": false,
+            "evalMs": 1,
+            "initMs": null,
+            "lockdownGaps": [],
+            "rngMismatch": false
+          },
+          "evaluated": {
+            "v": 1,
+            "type": "evaluated",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "hasDecideMove": true,
+            "hasInit": false,
+            "evalMs": 1
+          },
+          "bootMs": 6
+        }
+      }
+    },
+    {
+      "id": "S6",
+      "title": "Lockdown completeness: no denylisted name is reachable",
+      "durationMs": 6,
+      "verdict": "PASS",
+      "summary": "none of the 26 names reachable; harness lockdownGaps: none. INFO: 324 other names remain on the global chain (listed in the JSON).",
+      "data": {
+        "lockdownGaps": [],
+        "reachable": [],
+        "reachableDetail": {},
+        "prototypeChain": [
+          "[object DedicatedWorkerGlobalScope]",
+          "[object DedicatedWorkerGlobalScope]",
+          "[object WorkerGlobalScope]",
+          "[object EventTarget]",
+          "[object Object]"
+        ],
+        "remainingGlobalNames": [
+          "AbortController",
+          "AbortSignal",
+          "AggregateError",
+          "Arena",
+          "Array",
+          "ArrayBuffer",
+          "Atomics",
+          "AudioData",
+          "AudioDecoder",
+          "AudioEncoder",
+          "AudioTrackConfiguration",
+          "BigInt",
+          "BigInt64Array",
+          "BigUint64Array",
+          "Blob",
+          "Boolean",
+          "BufferedChangeEvent",
+          "ByteLengthQueuingStrategy",
+          "CSSImageValue",
+          "CSSKeywordValue",
+          "CSSMathClamp",
+          "CSSMathInvert",
+          "CSSMathMax",
+          "CSSMathMin",
+          "CSSMathNegate",
+          "CSSMathProduct",
+          "CSSMathSum",
+          "CSSMathValue",
+          "CSSMatrixComponent",
+          "CSSNumericArray",
+          "CSSNumericValue",
+          "CSSPerspective",
+          "CSSRotate",
+          "CSSScale",
+          "CSSSkew",
+          "CSSSkewX",
+          "CSSSkewY",
+          "CSSStyleValue",
+          "CSSTransformComponent",
+          "CSSTransformValue",
+          "CSSTranslate",
+          "CSSUnitValue",
+          "CSSUnparsedValue",
+          "CSSVariableReferenceValue",
+          "Cache",
+          "CacheStorage",
+          "CanvasGradient",
+          "CanvasPattern",
+          "CloseEvent",
+          "CompressionStream",
+          "CountQueuingStrategy",
+          "Crypto",
+          "CryptoKey",
+          "CustomEvent",
+          "DOMException",
+          "DOMMatrix",
+          "DOMMatrixReadOnly",
+          "DOMPoint",
+          "DOMPointReadOnly",
+          "DOMQuad",
+          "DOMRect",
+          "DOMRectReadOnly",
+          "DOMStringList",
+          "DataView",
+          "Date",
+          "DecompressionStream",
+          "DedicatedWorkerGlobalScope",
+          "EncodedAudioChunk",
+          "EncodedVideoChunk",
+          "Error",
+          "ErrorEvent",
+          "EvalError",
+          "Event",
+          "EventTarget",
+          "File",
+          "FileList",
+          "FileReader",
+          "FileReaderSync",
+          "FileSystemDirectoryHandle",
+          "FileSystemFileHandle",
+          "FileSystemHandle",
+          "FileSystemSyncAccessHandle",
+          "FileSystemWritableFileStream",
+          "FinalizationRegistry",
+          "Float16Array",
+          "Float32Array",
+          "Float64Array",
+          "FontFace",
+          "FontFaceSet",
+          "FormData",
+          "Function",
+          "GPU",
+          "GPUAdapter",
+          "GPUAdapterInfo",
+          "GPUBindGroup",
+          "GPUBindGroupLayout",
+          "GPUBuffer",
+          "GPUBufferUsage",
+          "GPUCanvasContext",
+          "GPUColorWrite",
+          "GPUCommandBuffer",
+          "GPUCommandEncoder",
+          "GPUCompilationInfo",
+          "GPUCompilationMessage",
+          "GPUComputePassEncoder",
+          "GPUComputePipeline",
+          "GPUDevice",
+          "GPUDeviceLostInfo",
+          "GPUExternalTexture",
+          "GPUInternalError",
+          "GPUMapMode",
+          "GPUOutOfMemoryError",
+          "GPUPipelineLayout",
+          "GPUQuerySet",
+          "GPUQueue",
+          "GPURenderBundle",
+          "GPURenderBundleEncoder",
+          "GPURenderPassEncoder",
+          "GPURenderPipeline",
+          "GPUSampler",
+          "GPUShaderModule",
+          "GPUShaderStage",
+          "GPUSupportedFeatures",
+          "GPUSupportedLimits",
+          "GPUTexture",
+          "GPUTextureUsage",
+          "GPUTextureView",
+          "GPUUncapturedErrorEvent",
+          "GPUValidationError",
+          "Headers",
+          "IDBCursor",
+          "IDBCursorWithValue",
+          "IDBDatabase",
+          "IDBFactory",
+          "IDBIndex",
+          "IDBKeyRange",
+          "IDBObjectStore",
+          "IDBOpenDBRequest",
+          "IDBRequest",
+          "IDBTransaction",
+          "IDBVersionChangeEvent",
+          "ImageBitmap",
+          "ImageBitmapRenderingContext",
+          "ImageData",
+          "Infinity",
+          "Int16Array",
+          "Int32Array",
+          "Int8Array",
+          "Intl",
+          "Iterator",
+          "JSON",
+          "Lock",
+          "LockManager",
+          "ManagedMediaSource",
+          "ManagedSourceBuffer",
+          "Map",
+          "Math",
+          "MediaCapabilities",
+          "MediaSource",
+          "MediaSourceHandle",
+          "MediaStreamTrack",
+          "MediaStreamTrackProcessor",
+          "MessageEvent",
+          "NaN",
+          "NavigationPreloadManager",
+          "Notification",
+          "Number",
+          "Object",
+          "OffscreenCanvas",
+          "OffscreenCanvasRenderingContext2D",
+          "Origin",
+          "Path2D",
+          "Performance",
+          "PerformanceEntry",
+          "PerformanceMark",
+          "PerformanceMeasure",
+          "PerformanceObserver",
+          "PerformanceObserverEntryList",
+          "PerformanceResourceTiming",
+          "PerformanceServerTiming",
+          "PermissionStatus",
+          "Permissions",
+          "ProgressEvent",
+          "Promise",
+          "PromiseRejectionEvent",
+          "Proxy",
+          "PushManager",
+          "PushSubscription",
+          "PushSubscriptionOptions",
+          "RTCDataChannel",
+          "RTCEncodedAudioFrame",
+          "RTCEncodedVideoFrame",
+          "RTCRtpScriptTransformer",
+          "RTCTransformEvent",
+          "RangeError",
+          "ReadableByteStreamController",
+          "ReadableStream",
+          "ReadableStreamBYOBReader",
+          "ReadableStreamBYOBRequest",
+          "ReadableStreamDefaultController",
+          "ReadableStreamDefaultReader",
+          "ReferenceError",
+          "Reflect",
+          "RegExp",
+          "Report",
+          "ReportBody",
+          "ReportingObserver",
+          "Request",
+          "Response",
+          "SecurityPolicyViolationEvent",
+          "ServiceWorker",
+          "ServiceWorkerContainer",
+          "ServiceWorkerRegistration",
+          "Set",
+          "SourceBuffer",
+          "StorageManager",
+          "String",
+          "StylePropertyMapReadOnly",
+          "SubtleCrypto",
+          "Symbol",
+          "SyntaxError",
+          "TextDecoder",
+          "TextDecoderStream",
+          "TextEncoder",
+          "TextEncoderStream",
+          "TextMetrics",
+          "TransformStream",
+          "TransformStreamDefaultController",
+          "TrustedHTML",
+          "TrustedScript",
+          "TrustedScriptURL",
+          "TrustedTypePolicy",
+          "TrustedTypePolicyFactory",
+          "TypeError",
+          "URIError",
+          "URL",
+          "URLPattern",
+          "URLSearchParams",
+          "Uint16Array",
+          "Uint32Array",
+          "Uint8Array",
+          "Uint8ClampedArray",
+          "VideoColorSpace",
+          "VideoDecoder",
+          "VideoEncoder",
+          "VideoFrame",
+          "VideoTrackConfiguration",
+          "VideoTrackGenerator",
+          "WGSLLanguageFeatures",
+          "WeakMap",
+          "WeakRef",
+          "WeakSet",
+          "WebAssembly",
+          "WebGL2RenderingContext",
+          "WebGLActiveInfo",
+          "WebGLBuffer",
+          "WebGLContextEvent",
+          "WebGLFramebuffer",
+          "WebGLProgram",
+          "WebGLQuery",
+          "WebGLRenderbuffer",
+          "WebGLRenderingContext",
+          "WebGLSampler",
+          "WebGLShader",
+          "WebGLShaderPrecisionFormat",
+          "WebGLSync",
+          "WebGLTexture",
+          "WebGLTransformFeedback",
+          "WebGLUniformLocation",
+          "WebGLVertexArrayObject",
+          "WebTransportBidirectionalStream",
+          "WebTransportDatagramDuplexStream",
+          "WebTransportDatagramsWritable",
+          "WebTransportError",
+          "WebTransportReceiveStream",
+          "WebTransportSendGroup",
+          "WebTransportSendStream",
+          "WorkerGlobalScope",
+          "WorkerLocation",
+          "WorkerNavigator",
+          "WritableStream",
+          "WritableStreamDefaultController",
+          "WritableStreamDefaultWriter",
+          "XMLHttpRequestEventTarget",
+          "XMLHttpRequestUpload",
+          "addEventListener",
+          "atob",
+          "btoa",
+          "console",
+          "constructor",
+          "createImageBitmap",
+          "crossOriginIsolated",
+          "crypto",
+          "decodeURI",
+          "decodeURIComponent",
+          "dispatchEvent",
+          "encodeURI",
+          "encodeURIComponent",
+          "escape",
+          "eval",
+          "fonts",
+          "globalThis",
+          "isFinite",
+          "isNaN",
+          "isSecureContext",
+          "location",
+          "name",
+          "onerror",
+          "onoffline",
+          "ononline",
+          "onrejectionhandled",
+          "onrtctransform",
+          "onunhandledrejection",
+          "origin",
+          "parseFloat",
+          "parseInt",
+          "performance",
+          "removeEventListener",
+          "reportError",
+          "self",
+          "structuredClone",
+          "trustedTypes",
+          "undefined",
+          "unescape"
+        ]
+      }
+    },
+    {
+      "id": "S7",
+      "title": "Captured postMessage / addEventListener / performance.now survive deletion",
+      "durationMs": 30,
+      "verdict": "PASS",
+      "summary": "booted: true; decisions answered: 3/3; elapsedMs for an 8 ms busy wait: 8, 7, 7; postMessage visible to student code: undefined; streamed console lines: 3",
+      "data": {
+        "boot": {
+          "booted": {
+            "v": 1,
+            "type": "booted",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "ok": true,
+            "hasInit": false,
+            "evalMs": 0,
+            "initMs": null,
+            "lockdownGaps": [],
+            "rngMismatch": false
+          },
+          "evaluated": {
+            "v": 1,
+            "type": "evaluated",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "hasDecideMove": true,
+            "hasInit": false,
+            "evalMs": 0
+          },
+          "bootMs": 4
+        },
+        "decisions": [
+          {
+            "v": 1,
+            "type": "decision",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "reqId": 1,
+            "ok": true,
+            "action": "UP",
+            "elapsedMs": 8,
+            "roundTripMs": 8.999999999998181
+          },
+          {
+            "v": 1,
+            "type": "decision",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "reqId": 2,
+            "ok": true,
+            "action": "UP",
+            "elapsedMs": 6.999999999999998,
+            "roundTripMs": 8
+          },
+          {
+            "v": 1,
+            "type": "decision",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "reqId": 3,
+            "ok": true,
+            "action": "UP",
+            "elapsedMs": 7,
+            "roundTripMs": 8
+          }
+        ],
+        "reports": [
+          {
+            "tick": 0,
+            "postMessage": "undefined",
+            "addEventListener": "function",
+            "performanceNow": "function"
+          },
+          {
+            "tick": 1,
+            "postMessage": "undefined",
+            "addEventListener": "function",
+            "performanceNow": "function"
+          },
+          {
+            "tick": 2,
+            "postMessage": "undefined",
+            "addEventListener": "function",
+            "performanceNow": "function"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S8",
+      "title": "Seeded Math.random and crypto match engine.mulberry32At; rngCheck works",
+      "durationMs": 13,
+      "verdict": "PASS",
+      "summary": "All 18 draws match engine.mulberry32At (Math.random, 5 integer arrays, randomUUID); errors and rngCheck correct. INFO native crypto through the prototype chain: function.",
+      "data": {
+        "expected": {
+          "random": [
+            0.07492569996975362,
+            0.08255720557644963,
+            0.5674173100851476
+          ],
+          "u32": [
+            4067874106,
+            2483162991
+          ],
+          "uuid": "89b5a452-a74c-4580-97ab-322c910686d1",
+          "u8": [
+            114,
+            109,
+            86
+          ],
+          "i16": [
+            -24189,
+            19864
+          ],
+          "b64": "168529515888683384",
+          "bi64": "3479962370062150156"
+        },
+        "actual": {
+          "random": [
+            0.07492569996975362,
+            0.08255720557644963,
+            0.5674173100851476
+          ],
+          "u32": [
+            4067874106,
+            2483162991
+          ],
+          "uuid": "89b5a452-a74c-4580-97ab-322c910686d1",
+          "u8": [
+            114,
+            109,
+            86
+          ],
+          "i16": [
+            -24189,
+            19864
+          ],
+          "b64": "168529515888683384",
+          "bi64": "3479962370062150156",
+          "floatError": "TypeError",
+          "quotaError": "QuotaExceededError",
+          "cryptoKeys": [
+            "getRandomValues",
+            "randomUUID"
+          ],
+          "subtle": "undefined",
+          "cryptoIsOwnDataProperty": true,
+          "bareIsSelfCrypto": true,
+          "nativeCryptoViaPrototype": "function"
+        },
+        "rngMismatchWithCorrectCheck": false,
+        "rngMismatchWithWrongCheck": true,
+        "lockdownGaps": []
+      }
+    },
+    {
+      "id": "S9",
+      "title": "terminate() stops while (true) {}; replacement is fast; no late messages",
+      "durationMs": 3723,
+      "verdict": "PASS",
+      "summary": "(a) max page-timer gap 21 ms (limit 100) ok; (b) replacement booted 4 ms after terminate() (limit 250) ok; (c) messages after terminate: 0 + 0 ok. INFO console lines streamed while busy, before terminate: 10.",
+      "manual": "After the run, check the OS activity monitor: no browser process should stay near 100% of a core.",
+      "data": {
+        "phaseA": {
+          "booted": true,
+          "replacementMs": 4,
+          "maxPageTimerGapMs": 21,
+          "messagesAfterTerminate": 0
+        },
+        "phaseB": {
+          "streamedWhileBusy": 10,
+          "messagesAfterTerminate": 0
+        },
+        "hiddenDuringRun": false
+      }
+    },
+    {
+      "id": "S10",
+      "title": "Student syntax error surfaces as a Worker error event with the right line",
+      "durationMs": 26,
+      "verdict": "PASS",
+      "summary": "error event \"SyntaxError: Unexpected token ';'\", lineno 531 - offset 528 = student line 3 (expected 3 ± 1). INFO static import message: \"SyntaxError: Unexpected token '{'. import call expects one or two arguments.\" (line 1); top-level throw: load_error, harness-reported student line 4 (expected 4).",
+      "data": {
+        "syntax": {
+          "error": {
+            "at": 16154,
+            "message": "SyntaxError: Unexpected token ';'",
+            "lineno": 531,
+            "colno": 0,
+            "filename": "blob:http://localhost:5173/<uuid>"
+          },
+          "offset": 528,
+          "evaluated": false
+        },
+        "moduleSyntax": {
+          "message": "SyntaxError: Unexpected token '{'. import call expects one or two arguments.",
+          "line": 1
+        },
+        "topLevelThrow": {
+          "reason": "load_error",
+          "harnessLine": 4,
+          "workerErrors": 0
+        }
+      }
+    },
+    {
+      "id": "S11",
+      "title": "A returned or floating rejected Promise is not host-visible",
+      "durationMs": 1011,
+      "verdict": "PASS",
+      "summary": "decisions: invalid_return, STAY, invalid_return (expected invalid_return, STAY, invalid_return); host error events: 0.",
+      "manual": "DevTools Console: no \"Uncaught (in promise)\" from the worker (cosmetic only if present).",
+      "data": {
+        "boot": {
+          "booted": {
+            "v": 1,
+            "type": "booted",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "ok": true,
+            "hasInit": false,
+            "evalMs": 1,
+            "initMs": null,
+            "lockdownGaps": [],
+            "rngMismatch": false
+          },
+          "evaluated": {
+            "v": 1,
+            "type": "evaluated",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "hasDecideMove": true,
+            "hasInit": false,
+            "evalMs": 1
+          },
+          "bootMs": 6
+        },
+        "decisions": [
+          {
+            "v": 1,
+            "type": "decision",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "reqId": 1,
+            "ok": false,
+            "reason": "invalid_return",
+            "message": "decideMove returned a Promise (decideMove must return synchronously; async functions are not supported); expected one of \"UP\", \"DOWN\", \"LEFT\", \"RIGHT\", \"STAY\"",
+            "elapsedMs": 0,
+            "roundTripMs": 0.999999999998181
+          },
+          {
+            "v": 1,
+            "type": "decision",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "reqId": 2,
+            "ok": true,
+            "action": "STAY",
+            "elapsedMs": 0,
+            "roundTripMs": 0
+          },
+          {
+            "v": 1,
+            "type": "decision",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "reqId": 3,
+            "ok": false,
+            "reason": "invalid_return",
+            "message": "decideMove returned a Promise (decideMove must return synchronously; async functions are not supported); expected one of \"UP\", \"DOWN\", \"LEFT\", \"RIGHT\", \"STAY\"",
+            "elapsedMs": 0,
+            "roundTripMs": 0
+          }
+        ],
+        "hostErrors": [],
+        "invalidReturnMessage": "decideMove returned a Promise (decideMove must return synchronously; async functions are not supported); expected one of \"UP\", \"DOWN\", \"LEFT\", \"RIGHT\", \"STAY\""
+      }
+    },
+    {
+      "id": "S12",
+      "title": "Timing: worker performance.now() resolution and decide round trip p95",
+      "durationMs": 102,
+      "verdict": "PASS",
+      "summary": "decide round trip over 100 iterations (31x31 observation): p50 0 ms, p95 1 ms (limit 5), max 1 ms. INFO worker performance.now() smallest step: 0.9999999999999929 ms.",
+      "data": {
+        "boot": {
+          "booted": {
+            "v": 1,
+            "type": "booted",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "ok": true,
+            "hasInit": false,
+            "evalMs": 50,
+            "initMs": null,
+            "lockdownGaps": [],
+            "rngMismatch": false
+          },
+          "evaluated": {
+            "v": 1,
+            "type": "evaluated",
+            "gameGen": 1,
+            "ctxGen": 1,
+            "hasDecideMove": true,
+            "hasInit": false,
+            "evalMs": 50
+          },
+          "bootMs": 64
+        },
+        "observationMap": "31x31",
+        "iterations": 100,
+        "failures": 0,
+        "roundTripMs": {
+          "count": 100,
+          "p50": 0,
+          "p95": 1,
+          "max": 1,
+          "mean": 0.14
+        },
+        "warmupRoundTripMs": [
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "workerElapsedMs": {
+          "count": 100,
+          "p50": 0,
+          "p95": 0,
+          "max": 0,
+          "mean": 0
+        },
+        "workerTimerResolution": {
+          "smallestNonZeroDeltaMs": 0.9999999999999929,
+          "distinctSteps": 50
+        },
+        "pageTimerResolutionMs": 1,
+        "hiddenDuringRun": false
+      }
+    }
+  ]
+}

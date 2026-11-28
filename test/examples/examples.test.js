@@ -1,0 +1,93 @@
+// Reference examples (AC-33): each example runs on the vm executor against the seeded random fallback, under the
+// standard test config, for 500 ticks or until the game ends, with zero fallbacks and zero invalid moves. They are
+// classic student scripts that lint under the student-script block (only the guaranteed globals), and their ids,
+// roles and names match examples/catalog.json, so the UI can offer them as built-in examples.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { ESLint } from 'eslint';
+import { describe, expect, it } from 'vitest';
+import { END_REASONS } from '../../engine/index.js';
+import { STANDARD_TEST_CONFIG } from '../support/configs.js';
+import { createVmTestSession } from '../support/vm-executor.js';
+
+const REPO_ROOT = new URL('../../', import.meta.url);
+const CATALOG = JSON.parse(readFileSync(new URL('examples/catalog.json', REPO_ROOT), 'utf8')).examples;
+const TICKS = 500;
+
+/** The AgentSelection the UI builds for a catalog entry (api-contract §E.4). */
+function exampleSelection(entry) {
+  const text = readFileSync(new URL(`examples/${entry.file}`, REPO_ROOT), 'utf8');
+  return { kind: 'example', id: entry.id, name: entry.name, text, sha256: createHash('sha256').update(text, 'utf8').digest('hex') };
+}
+
+/** Plays one example in its role against Random (the seeded fallback), under the standard test config. */
+function playAgainstFallback(entry) {
+  const t = createVmTestSession({ map: STANDARD_TEST_CONFIG.map, config: STANDARD_TEST_CONFIG.config, seed: STANDARD_TEST_CONFIG.seed });
+  expect(t.session.selectAgent(entry.role, exampleSelection(entry))).toEqual({ ok: true });
+  t.time.runAll();
+  expect(t.view().agents[entry.role]).toMatchObject({ status: 'ok', reason: null });
+  expect(t.session.start()).toEqual({ ok: true });
+  t.time.runUntil(() => t.view().lifecycle === 'ended' || t.view().game.tick >= TICKS);
+  return t;
+}
+
+describe('examples/catalog.json', () => {
+  it('lists one Runner and one Virus example whose files exist', () => {
+    expect(CATALOG.map((e) => e.role).sort()).toEqual(['runner', 'virus']);
+    for (const entry of CATALOG) expect(existsSync(new URL(`examples/${entry.file}`, REPO_ROOT))).toBe(true);
+  });
+
+  it.each(CATALOG.map((e) => [e.id, e]))('%s is accepted as an example selection, with its id and name', (_id, entry) => {
+    const t = createVmTestSession();
+    t.session.selectAgent(entry.role, exampleSelection(entry));
+    t.time.runAll();
+    expect(t.view().agents[entry.role].selection).toMatchObject({ kind: 'example', name: entry.name, exampleId: entry.id });
+    expect(t.view().agents[entry.role]).toMatchObject({ status: 'ok', reason: null });
+    expect(t.eventsOf(entry.role, 'loaded').map((e) => e.payload)).toEqual([expect.objectContaining({ name: entry.name, hasInit: false })]);
+  });
+});
+
+describe('each example against the fallback, standard test config (AC-33)', () => {
+  it.each(CATALOG.map((e) => [e.id, e]))('%s: zero fallbacks and zero invalid moves', (_id, entry) => {
+    const t = playAgainstFallback(entry);
+    const view = t.view();
+    const ticks = view.game.tick;
+    expect(ticks === TICKS || view.lifecycle === 'ended').toBe(true);
+    if (view.lifecycle === 'ended') expect(END_REASONS).toContain(view.endReason);
+    expect(ticks).toBeGreaterThan(0);
+
+    const metrics = view.agents[entry.role].metrics;
+    expect(metrics).toMatchObject({ fallbacksTotal: 0, invalidMoves: 0, timeouts: 0, terminations: 0, decisions: ticks });
+    expect(t.fallbacks(entry.role)).toEqual([]);
+    expect(t.eventsOf(entry.role, 'invalid_move')).toEqual([]);
+    expect(t.eventsOf(entry.role, 'protocol_error')).toEqual([]);
+    expect(t.session.getRecord().ticks.slice(0, ticks).every((row) => row[entry.role === 'runner' ? 1 : 4] === 'algorithm')).toBe(true);
+  });
+
+  it('the Runner example collects food, and the Virus example catches the random Runner', () => {
+    const runner = playAgainstFallback(CATALOG.find((e) => e.role === 'runner')).view();
+    expect(runner.game.score).toBeGreaterThan(0);
+    const virus = playAgainstFallback(CATALOG.find((e) => e.role === 'virus')).view();
+    expect(virus.agents.virus.metrics.captures).toBeGreaterThan(0);
+  });
+});
+
+describe('the examples are student scripts (AC-33, AC-81)', () => {
+  it('lint clean under the student-script block, where only the guaranteed globals exist', async () => {
+    const eslint = new ESLint({ cwd: new URL('.', REPO_ROOT).pathname });
+    const results = await eslint.lintFiles(CATALOG.map((e) => `examples/${e.file}`));
+    expect(results.map((r) => r.messages)).toEqual(CATALOG.map(() => []));
+    const probe = await eslint.lintText('fetch("x");\nfunction decideMove() { return "UP"; }\n', { filePath: 'examples/__probe__.js' });
+    expect(probe[0].messages.map((m) => m.ruleId)).toContain('no-undef');
+  });
+
+  it('define decideMove at the top level and nothing outside the documented API', () => {
+    for (const entry of CATALOG) {
+      const text = readFileSync(new URL(`examples/${entry.file}`, REPO_ROOT), 'utf8');
+      expect(text).toMatch(/^function decideMove\(state\) \{$/m);
+      // Code only (comments removed); `state.self` is an observation field, not the global.
+      const code = text.replace(/\/\/.*$/gm, '');
+      expect(code).not.toMatch(/(?<![.\w])(import|export|require|self|globalThis|Date|performance|crypto|console)\b|Math\.random/);
+    }
+  });
+});

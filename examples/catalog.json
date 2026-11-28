@@ -1,0 +1,6 @@
+{
+  "examples": [
+    { "id": "runner-nearest-food", "role": "runner", "name": "Nearest-food seeker (example)", "file": "runner.js" },
+    { "id": "virus-shortest-path", "role": "virus", "name": "Shortest-path chaser (example)", "file": "virus.js" }
+  ]
+}

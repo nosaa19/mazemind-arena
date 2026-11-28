@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "name": "Walled in (test)",
+  "width": 5,
+  "height": 5,
+  "rows": [
+    "#####",
+    "#.#.#",
+    "###_#",
+    "#.._#",
+    "#####"
+  ],
+  "spawns": {
+    "runner": {
+      "x": 1,
+      "y": 1
+    },
+    "virus": {
+      "x": 3,
+      "y": 3
+    }
+  }
+}

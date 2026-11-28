@@ -1,8 +1,11 @@
 # ADR-004 — Practice sandbox: one Blob classic Worker per context, shared harness, CSP by header
 
 > Phase 2 · Planning · owner `squad-architect`
-> Status: **proposed**. It becomes *accepted* only after the cross-browser spike below passes, or after the gate
-> accepts the documented fallbacks for the checks that failed. Date: 2026-11-21
+> Status: **accepted with fallback F-S10 (Firefox)** · 2026-11-22. The owner ran the spike in Chrome 157, Edge 158,
+> Firefox 160 and Safari 26.5. S1–S12 pass everywhere, and the CHECK rows (Firefox S1, Safari S1–S3) were confirmed as CSP blocks
+> from the browser consoles. Firefox S10 fails (a syntax error is reported with an empty message and no line), so the
+> ADR fallback applies: "Syntax error (line unknown)", documented. Evidence: `../../03-development/spike-owner-confirmations.md`
+> and `spike/sandbox/*.json`. (Originally proposed 2026-11-21.)
 
 ## Context
 

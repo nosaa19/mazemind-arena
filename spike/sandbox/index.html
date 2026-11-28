@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MazeMind Arena: sandbox spike (ADR-004)</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./spike.css">
+    <script type="module" src="./spike.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>MazeMind Arena: sandbox spike</h1>
+      <p>
+        Runs checks S1 to S12 from ADR-004 in fresh blob Workers, using the real sandbox harness and composer.
+        Keep this tab in the foreground until the status line says <strong>Finished</strong> (about 30 seconds),
+        then copy the JSON at the bottom. Instructions: <code>spike/sandbox/README.md</code>.
+      </p>
+    </header>
+    <main>
+      <p id="status" class="status" role="status" aria-live="polite">
+        Loading… If this never changes, the page was not opened through <code>npm start</code>
+        (open http://localhost:5173/spike/sandbox/).
+      </p>
+      <p id="banner" class="banner" role="alert" hidden></p>
+      <div class="actions">
+        <button id="run" type="button" disabled>Run again</button>
+        <button id="copy" type="button" disabled>Copy JSON</button>
+        <button id="download" type="button" disabled>Download JSON</button>
+      </div>
+      <table class="results">
+        <caption>Results (PASS / FAIL follow ADR-004; CHECK needs your confirmation in DevTools)</caption>
+        <thead>
+          <tr><th scope="col">ID</th><th scope="col">Check</th><th scope="col">Verdict</th><th scope="col">Details</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <h2>Manual confirmations (DevTools open is fine)</h2>
+      <ul id="manual"></ul>
+      <h2><label for="json">Result JSON (paste into spike/sandbox/RESULTS.md)</label></h2>
+      <textarea id="json" readonly rows="18" spellcheck="false"></textarea>
+    </main>
+    <noscript>This page needs JavaScript. Start it with npm start and open http://localhost:5173/spike/sandbox/.</noscript>
+  </body>
+</html>

@@ -127,7 +127,7 @@ Example: the Runner's observation at tick 0 on a 7×5 map with rows `#######`, `
 
 ### A.4 `init(state)` (AC-80)
 
-It is called once per context created for a game: at Start, at Restart, and at recovery. Reloading a file during Ready or Ended counts as a new context at the next Start or Restart. Its argument is the observation for the upcoming tick plus `reason`. Top-level evaluation plus `init` must finish within **2,000 ms** (`limits.initTimeoutMs`). The first `decideMove` request is sent only after `init` returns. If `init` throws or runs past the budget, the agent uses `init_error` for the rest of the game. The throwaway load check at file-pick time runs top-level code only; it never calls `init` or `decideMove`.
+It is called once per context created for a game: at Start, at Restart, and at recovery. Reloading a file during Ready or Ended counts as a new context at the next Start or Restart. Its argument is the observation for the upcoming tick plus `reason`. Top-level evaluation plus `init` must finish within **2,000 ms** (`limits.initTimeoutMs`). The first `decideMove` request is sent only after `init` returns. If `init` throws or runs past the budget, the agent uses `init_error` for the rest of the game. The throwaway load check at file-pick time runs top-level code only; it never calls `init` or `decideMove`. Console output from the load check is discarded; only its `loaded` event or its load error reaches the Event Log (orchestrator decision R-7).
 
 ### A.5 Globals (AC-81, AC-25)
 
@@ -574,17 +574,17 @@ That is 23 gm + 10 game + 8 agent + 5 system = 46 names, of which `map_saved` `m
 
 ### H.1 Composition (`runtime/sandbox/compose.js`, pure)
 
-`composeAgentScript(harnessSource, rngSource, studentText) → { source: string, studentLineOffset: number }`. Here `harnessSource` is the exact text of `runtime/sandbox/harness.js` (Vite `?raw` in the browser, `fs` in Node) and `rngSource` = `mulberry32At.toString()`. Output, as one classic script:
+`composeAgentScript(harnessSource, rngSource, studentText) → { source: string, studentLineOffset: number, studentLineCount: number }`. Here `harnessSource` is the exact text of `runtime/sandbox/harness.js` (Vite `?raw` in the browser, `fs` in Node) and `rngSource` = `mulberry32At.toString()`. Output, as one classic script:
 
 ```
-<harnessSource>(self, <rngSource>, function () {
+<harnessSource>(self, <rngSource>)(function () {
 <studentText>
 ;return { decideMove: typeof decideMove === "function" ? decideMove : undefined,
           init: typeof init === "function" ? init : undefined };
 });
 ```
 
-`harness.js` contains **exactly one** parenthesized function expression, `(function agentHarness(scope, rngAt, studentFactory) { "use strict"; … })`. It has no imports and references only its parameters and ECMAScript built-ins (lint-enforced). The student factory is textually outside the harness function, so student code cannot see harness locals. `studentLineOffset` is the number of newlines before `studentText`; host-reported line = `lineno − studentLineOffset`.
+`harness.js` contains **exactly one** parenthesized function expression, `(function agentHarness(scope, rngAt) { "use strict"; …lockdown…; return function (studentFactory) { … }; })`. **Lock down first (owner decision, 2026-11-22):** the harness is curried, so `agentHarness(self, rngAt)` runs the whole §H.3 capture and lockdown *before* the argument list holding the student factory is evaluated. Student text that escapes the factory (for example `}, expr, function () {`) therefore runs after lockdown, never before. Until `boot` installs the seeded generator, `Math.random` and `crypto` are placeholders that throw, so escaped code cannot draw unseeded values either. It has no imports and references only its parameters and ECMAScript built-ins (lint-enforced). The student factory is textually outside the harness function, so student code cannot see harness locals. `studentLineOffset` is the number of newlines before `studentText`; host-reported line = `lineno − studentLineOffset`, via `toStudentLine(lineno, studentLineOffset, studentLineCount)`. A result ≤ 0 (a harness line) or a non-integer gives `null`. A result past `studentLineCount` (an error reported in the template suffix, such as an unbalanced brace) is clamped to `studentLineCount` (orchestrator decisions R-1, R-6).
 
 ### H.2 Messages
 
@@ -605,14 +605,14 @@ Every message carries `v: 1`, `gameGen` and `ctxGen`.
 ### H.3 Harness behaviour (inside each context)
 
 1. **Capture first:** `post = scope.postMessage.bind(scope)`, `listen = scope.addEventListener.bind(scope)`, `now = scope.performance.now.bind(scope.performance)`, `promiseThen = scope.Promise.prototype.then`.
-2. **Lockdown:** for each name in §A.5 "Removed" and "Blocked", delete it from `scope` and from every object on its prototype chain (`Reflect.deleteProperty`). If a property is still reachable, define it as `undefined` where it is configurable, and add the name to `lockdownGaps`. Define `Arena` as `undefined` (configurable).
-3. **Listen** with the captured `listen("message", …)` and `listen("unhandledrejection", e => e.preventDefault())` (where it exists).
+2. **Lockdown:** for each name in §A.5 "Removed" and "Blocked", delete it from `scope` and from every object on its prototype chain (`Reflect.deleteProperty`). `crypto` is deleted from every object on the prototype chain here, at lockdown, and again after the seeded replacement is installed on `boot` (step 4), so the native getter cannot be recovered (owner decision SB-2, 2026-11-22; spike S8 verifies per browser). Until `boot`, `Math.random`, `crypto.getRandomValues` and `crypto.randomUUID` are placeholders that throw "… is not available until the agent has booted" (SB-1). If a property is still reachable, define it as `undefined` where it is configurable, and add the name to `lockdownGaps`. Define `Arena` as `undefined` (configurable).
+3. **Listen** (still in the outer, lockdown half of the curried harness, so the harness sees each message before any listener student code adds) with the captured `listen("message", …)` and `listen("unhandledrejection", e => e.preventDefault())` (where it exists).
 4. **On `boot`:** install seeded `Math.random` and a replacement `crypto` object (§A.7) using `rngAt(studentKey, n++)`; set `rngMismatch = rngAt(studentKey, 0) !== rngCheck`; replace `console` (§A.9). Then `t0 = now()`, `entries = studentFactory()` inside try/catch (a throw gives `load_error`), and post `evaluated`. If there is no `decideMove`, post `booted` with `missing_function`. In mode `check`, post `booted ok`. In mode `game`, call `init(observation)` if present, inside try/catch (a throw gives `init_error`), then post `booted`.
 5. **On `decide`:** `t0 = now()`, `r = decideMove(observation)`, `elapsedMs = now() − t0`. If `typeof r === "string"` and `r` is in the action set, post `ok`. Otherwise post `invalid_return`, with a message built from `typeof` only (no property access on `r`). For object or function results, call `promiseThen.call(r, undefined, () => {})` inside try/catch, so a returned rejected Promise never becomes an unhandled rejection. A throw posts `exception` with `String(e && e.message)`, truncated to 500 characters.
 
 ### H.4 Node executor helper (`test/support/vm-executor.js`, AC-82)
 
-`loadAgentSource(text, globals) → { ok: true, hasInit, decide(observation) → decision message, init(observation) → booted message } | { ok: false, reason, message, line }`. It builds `vm.createContext(globals)`, where `globals` supplies `self`, `postMessage`, `addEventListener` and `performance`, plus the to-be-removed timers so the lockdown is exercised. It runs `composeAgentScript(...)` with `vm.Script`, and dispatches messages synchronously with a CPU `timeout` so infinite loops are cut off. `createVmExecutorFactory(...)` wraps the same thing behind the `ExecutorFactory` port. Messages are `structuredClone`d in both directions, and a context that hit the CPU timeout stays "busy" until terminated.
+`loadAgentSource(text, globals, options?) → { ok: true, hasInit, decide(observation) → decision message, init(observation) → booted message } | { ok: false, reason, message, line }`. It builds `vm.createContext(globals)`, where `globals` supplies `self`, `postMessage`, `addEventListener` and `performance`, plus the to-be-removed timers so the lockdown is exercised. It runs `composeAgentScript(...)` with `vm.Script`, and dispatches messages synchronously with a CPU `timeout` so infinite loops are cut off. `createVmExecutorFactory(...)` wraps the same thing behind the `ExecutorFactory` port. Messages are `structuredClone`d in both directions, and a context that hit the CPU timeout stays "busy" until terminated.
 
 ---
 

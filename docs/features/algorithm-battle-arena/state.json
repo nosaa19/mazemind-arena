@@ -3,7 +3,7 @@
   "slug": "algorithm-battle-arena",
   "title": "MazeMind Arena — Algorithm Battle Arena (GM Control Center slice)",
   "created_at": "2026-11-21T00:00:00Z",
-  "updated_at": "2026-11-21T17:18:51.615Z",
+  "updated_at": "2026-11-28T06:55:51.032Z",
   "repo_root": ".",
   "mode": "full",
   "git": {
@@ -11,7 +11,7 @@
     "base_sha": "327886249d38150da7fa66a36408ef2364ee1a3c",
     "dirty_at_kickoff": false,
     "dirty_resolution": "n/a",
-    "head_sha_at_last_phase": "9aeb48f9851beab51df3ccf04ed50cbafb86111d"
+    "head_sha_at_last_phase": "133b795e9fe300e9eb4709e733d3e99be96f15d6"
   },
   "stack": {
     "languages": [
@@ -96,22 +96,74 @@
         "decision": "approve",
         "notes": "Approved planning docs. Node: pin 26 LTS, support >=22.13 (owner asked for latest stable; floor raised from 22.12 because ESLint 10 needs ^22.13.0). OQ-P2: owner runs the sandbox spike page in Chrome/Firefox/Safari/Edge when BE-1 lands. OQ-P3: owner will enable GitHub private vulnerability reporting and a branch rule requiring CI on main before merge. Accepted tech calls: AC-82 realised as composeAgentScript+harness.js (no eval), TB-1(a) .md allowed in ui/dom imports, TB-2(a) optional deps for createWorkerExecutorFactory, crash thrash guard (3 crash-recoveries -> crashed/Error).",
         "at": "2026-11-21T17:18:51.615Z"
-      }
+      },
+      "commit_sha": "133b795e9fe300e9eb4709e733d3e99be96f15d6"
     },
     {
       "name": "developing",
-      "status": "in_progress",
-      "revision_count": 0
+      "status": "approved",
+      "revision_count": 0,
+      "agent": "orchestrator (shared), squad-backend, squad-frontend",
+      "progress": {
+        "shared": "SH-1..SH-8 done 2026-11-22: 24 shared files written; npm install on Node 26.13.1; lint/test(49)/check:naming green on Node 26 and 22. npm run build red until FE-9 (expected). fsevents install script left blocked (optional macOS watcher).",
+        "backend_batches": [
+          "B1: BE-1 DONE",
+          "B2: BE-2..BE-8 engine DONE",
+          "B3: BE-9..BE-16 runtime DONE 2026-11-22 (30 files, 826 tests, lint 0, naming pass; orchestrator re-ran)",
+          "B4a: BE-17..BE-21 sandbox DONE 2026-11-22 (53 files, 1004 tests in 39 files, lint 0, naming pass; orchestrator re-ran; 0 ownership violations)",
+          "B4b: BE-22..BE-25 + R-6 + R-7 DONE 2026-11-22 (8 new + 10 edited files; 1042 tests in 43 files on Node 26 and 22; lint 0; naming pass). BACKEND EXIT GREEN."
+        ],
+        "sandbox_findings": "BE-1 open: (1) native crypto reachable via prototype getter in Chrome; (2) student text can break out of the §H.1 template (e.g. `}, expr, function () {`) and run before lockdown; (3) top-level return allowed / late let reassignment of decideMove not seen. Put to owner.",
+        "owner_spike": "OW-1 results received 2026-11-22 (spike/sandbox/sandbox-spike-{chrome-157,edge-158,firefox-160,safari-26-5}.json). Chrome 12/12, Edge 12/12, Firefox 10 PASS + S1 CHECK (EventSource: blocked, no violation event) + S10 FAIL (syntax error: empty message, null line), Safari 9 PASS + S1/S2/S3 CHECK (blocked, no violation events). Owner chose to confirm CHECK rows in DevTools before ADR-004 is accepted. BE-20/21/24 on hold until then. Raw JSON files: owner approved committing them as evidence.",
+        "owner_spike_confirmations": [
+          "All CHECK rows confirmed PASS from browser consoles (Firefox S1; Safari S1-S3) on 2026-11-22. Evidence: 03-development/spike-owner-confirmations.md.",
+          "Firefox S10 FAIL: fallback F-S10 \"Syntax error (line unknown)\" + document."
+        ],
+        "adr004": "ACCEPTED with fallback F-S10 (Firefox) 2026-11-22. BE-20/21/24 unblocked (scheduled in B4).",
+        "shared_changes_after_pass": [
+          "engine/contract/types.js: Session.edit/undo seq: number|null (R-2), orchestrator, 2026-11-22",
+          "test/lint/boundaries.test.js: harness clean sample uses curried SB-1 shape, orchestrator, 2026-11-22"
+        ],
+        "contract_updates": [
+          "api-contract §H.1 studentLineCount + R-6 clamp; §H.3 steps 2-3 (crypto deleted at lockdown and after boot; listeners in outer half); §H.4 options arg; §A init paragraph R-7 sentence (2026-11-22)"
+        ],
+        "owner_followups": [
+          "R-10: re-run spike v2 (harness sha d3404a8084a5…) in all 4 browsers as part of OW-3; Phase 4 test-plan gets a step",
+          "R-12: BE-26 is mandatory after OW-3: rewrite the SB-2 row of docs/algorithm-api.md 'Known per-browser gaps' from the R-10 spike re-run"
+        ],
+        "frontend_batches": [
+          "F1: FE-1..FE-8 DONE (37 files in frontend bucket; 1281 tests in 60 files on Node 26 and 22; lint 0; naming pass; orchestrator re-ran)",
+          "F2: FE-9..FE-12 + F-2 DONE 2026-11-28 (22 files in frontend bucket; 1297 tests in 62 files; lint 0; FIRST GREEN BUILD; naming pass; dist has no inline style/script, origins = repo URL + SVG ns only)",
+          "F3: FE-13..FE-16 DONE 2026-11-28 (8 new, 1 deleted, 5 edited, all frontend bucket). npm run verify green: lint 0, 1310 tests in 63 files (Node 26 + 22), build green (JS 245 KB / 81 KB gz), naming pass (249 files)."
+        ],
+        "snapshots_dir": ".git/squad-snapshots/ (scratchpad was lost once; snapshots now kept inside .git, never committed)",
+        "sh9": "Local part done (npm run verify green 2026-11-28). CI-on-PR-head and AC-91(c) PR checklist need a push + PR: carried to Release (owner pushes).",
+        "diffstat": "Tracked: 5 files, +200/-19. Untracked: 229 files, 35,969 lines (incl. package-lock 2,207; spike 5,624). Buckets: backend 138, frontend 66, shared 24, phase-docs 6, unowned 0.",
+        "hygiene": "No personal email, secrets or local paths in commit candidates; state.json repo_root changed from absolute home path to '.'. Earlier unpushed commits 9aeb48f/133b795 still contain the absolute path."
+      },
+      "artifacts": [
+        "03-development/spike-owner-confirmations.md",
+        "03-development/implementation-log.md",
+        "03-development/layout-reference.md"
+      ],
+      "gate": {
+        "decision": "approve",
+        "notes": "Approved Developing: npm run verify green (lint 0, 1310 tests in 63 files on Node 26 + 22, build green, naming pass); ownership violations none. Owner chose 'Scrub before push' for the absolute local path in unpushed commits 9aeb48f/133b795 (state.json repo_root): rewrite those commits during Release, before the first push.",
+        "at": "2026-11-28T06:55:51.032Z"
+      }
     },
     {
       "name": "testing",
-      "status": "pending",
+      "status": "in_progress",
       "revision_count": 0
     },
     {
       "name": "release",
       "status": "pending",
-      "revision_count": 0
+      "revision_count": 0,
+      "todo": [
+        "Before any push: rewrite history from 9aeb48f onward so no commit contains the absolute local path (owner decision PATH-SCRUB). Verify with git log -p | grep before handing over."
+      ]
     }
   ],
   "ownership": {
@@ -330,9 +382,101 @@
       "question": "AC-82 reading, TB-1, TB-2, crash thrash guard",
       "options": [],
       "answer": "All accepted as recommended"
+    },
+    {
+      "id": "SB-1",
+      "phase": "developing",
+      "question": "Student text can escape the §H.1 wrapper and run before lockdown",
+      "options": [
+        "Lock down first (curried harness)",
+        "Document as known gap"
+      ],
+      "answer": "Lock down first: curried harness, §H.1 updated; implemented in BE-18"
+    },
+    {
+      "id": "SB-2",
+      "phase": "developing",
+      "question": "Native crypto reachable via prototype getter (Chrome)",
+      "options": [
+        "Also delete from prototypes",
+        "Document only"
+      ],
+      "answer": "Also delete crypto from the prototype chain after seeded replacement; BE-18"
+    },
+    {
+      "id": "SB-3",
+      "phase": "developing",
+      "question": "Top-level return allowed; late let reassignment of decideMove not seen",
+      "options": [],
+      "answer": "Orchestrator call: harmless, document in docs/algorithm-api.md (BE-24)"
+    },
+    {
+      "id": "SPIKE",
+      "phase": "developing",
+      "question": "Accept ADR-004 with fallbacks after spike?",
+      "options": [
+        "Accept with fallbacks",
+        "Owner confirms CHECKs first",
+        "Discuss"
+      ],
+      "answer": "Owner confirmed all CHECK rows via console (Firefox S1, Safari S1-S3 are CSP blocks). ADR-004 accepted with fallback F-S10 (Firefox syntax errors without line)."
+    },
+    {
+      "id": "SPIKE-EVIDENCE",
+      "phase": "developing",
+      "question": "Commit raw spike JSON files?",
+      "options": [
+        "Commit them",
+        "Summary only"
+      ],
+      "answer": "Commit them; BE-20 summarises in RESULTS.md"
+    },
+    {
+      "id": "B4A-Q",
+      "phase": "developing",
+      "question": "B4a open questions: lines past student EOF; spike v2 re-run; worker load failure vs F-S10; vm floating rejections; duplicate load-check console output",
+      "options": [],
+      "answer": "Orchestrator calls R-6 clamp to last student line; R-10 spike v2 re-run folded into OW-3; R-8 accept + document in BE-24; R-9 accept (S11 covers browsers); R-7 discard load-check console output"
+    },
+    {
+      "id": "B4B-Q",
+      "phase": "developing",
+      "question": "SB-3 bare return gives missing_function - intended? Who updates the SB-2 gaps row after the spike re-run?",
+      "options": [],
+      "answer": "Orchestrator calls R-11: yes, documented as built; R-12: BE-26 becomes mandatory after OW-3"
+    },
+    {
+      "id": "F1-Q",
+      "phase": "developing",
+      "question": "host_stall grouping; timeout rows not grouping (message in key); P match on key vs code; export of unnamed map",
+      "options": [],
+      "answer": "Orchestrator calls F-1 keep host_stall grouping (PRD edge case); F-2 drop payload.message from grouping key for fallback/timeout; F-3 P on event.key; F-4 export asks for a file name each time, working map stays unnamed"
+    },
+    {
+      "id": "F2-Q",
+      "phase": "developing",
+      "question": "Freeze/Manual aria-pressed vs action labels; docs link blob/main 404 before merge; SVG namespace string vs no-other-origin rule",
+      "options": [],
+      "answer": "Orchestrator calls F-5 keep action labels, no aria-pressed; F-6 keep blob/main (dialog opens in-app); F-7 SVG ns is an identifier, allowed"
+    },
+    {
+      "id": "PATH-SCRUB",
+      "phase": "developing",
+      "question": "Unpushed commits 9aeb48f/133b795 contain the absolute local path in state.json repo_root. Leave or scrub before first push?",
+      "options": [
+        "Leave it",
+        "Scrub before push"
+      ],
+      "answer": "Scrub before push: rewrite the two local commits during Release so the path never reaches GitHub (nothing pushed yet)."
     }
   ],
-  "deps_installed": [],
+  "deps_installed": [
+    "vite@8.3.8",
+    "vitest@5.1.1",
+    "eslint@10.15.0",
+    "@eslint/js@10.0.1",
+    "globals@17.14.0"
+  ],
   "external": {},
-  "next_action": "Developing: orchestrator writes the 24 SHARED files (task-breakdown SH-1..SH-7), runs npm install on Node 26, gets npm ci/lint/test/check:naming green (SH-8), snapshots git status, then dispatches squad-backend (BE-1 spike first)."
+  "next_action": "Testing: dispatch squad-qa-release for 04-testing/test-plan.md (manual checklist M-01..M-16 incl. R-10 spike re-run step) and any added tests; then run verify commands, /code-review, offer /security-review, write test-report.md, gate."
 }
