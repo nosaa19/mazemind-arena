@@ -267,3 +267,20 @@ Living log for the Developing phase, kept by the orchestrator. It records what w
   - OW-2 (repository settings), OW-3 (manual QA in 4 browsers, including the R-10 spike re-run), OW-4 (CI red paths);
   - BE-26 (mandatory per R-12);
   - Phase 4 `test-plan.md`.
+
+## Release-phase fixes (squad-frontend) · 2026-12-04 … 2026-12-05
+
+- **QA-F1** (found by the owner at M-02 step 7): status messages in Players, Map Editing Tools, Map Preview and GM
+  Controls were appended at the end of their panels, so in the scrolling left column a rejection could render out of
+  view. The status lines now sit directly under the controls that trigger them, and `statusRegion` scrolls a
+  non-empty message into view (`block: "nearest"`, no focus change). Guard in `test/ui/shell.test.js`. Commit
+  `ca51c4b`.
+- **QA-3** (owner decision (b), 2026-12-05): the vulnerable Virus read as a "pink cog" (eight even, thick stubs around
+  a hollow ring). It now breaks up instead: pale, a zig-zag crack across a filled core, no knobs, spikes snapped at
+  uneven lengths or missing, and two loose broken tips on cells of 14 device px and up. The normal Virus is
+  pixel-identical to before. The crack badge and the countdown ring are unchanged, and nothing animates on its own.
+  The change is isolated to `drawVirus` and a private `drawBrokenVirus` in `ui/dom/render/sprites.js`. New
+  tests in `test/ui/sprites.test.js` (a fake 2D context) check that some spikes are missing, the lengths are uneven,
+  the core is cracked, the sprite stays inside the ring, and the change is in shape, not only colour (AC-48). Four of
+  them fail against the old sprite. Still original art (AC-56): no ghost or arcade shapes. `CREDITS.md` already
+  covers it.

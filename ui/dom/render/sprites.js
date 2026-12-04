@@ -7,8 +7,9 @@
 // - Frozen: an ice-blue square frame around the sprite, plus a snowflake badge at the top right.
 // - Manual: four steering arrows around the sprite (the current heading filled), plus a direction-pad badge at
 //   the top left.
-// - Vulnerable (Virus): the core turns hollow and the spikes retract into short stubs, plus a crack badge at the
-//   bottom right and a countdown ring that shrinks with the ticks left.
+// - Vulnerable (Virus): the Virus breaks up. It turns pale, a zig-zag crack splits its core, its knobs are gone, and
+//   its spikes are snapped off at uneven lengths or missing, with two broken tips drifting loose (cells of 14 device
+//   px and up). Plus a crack badge at the bottom right and a countdown ring that shrinks with the ticks left.
 // Nothing blinks or pulses (WCAG 2.3.1: never more than 3 flashes a second).
 
 export const SPRITE_COLORS = Object.freeze({
@@ -16,6 +17,7 @@ export const SPRITE_COLORS = Object.freeze({
   runnerInk: '#0d2b29',
   virus: '#f06292',
   virusPale: '#f6b3c8',
+  virusInk: '#3b1022',
   ice: '#a8dcff',
   badge: '#0d0f13',
   manual: '#ffcc33',
@@ -61,6 +63,26 @@ export function drawRunner(g, x, y, s, { heading = 'RIGHT' } = {}) {
   g.restore();
 }
 
+const VIRUS_SPIKE_ANGLES = Object.freeze(Array.from({ length: 8 }, (_, i) => (Math.PI / 4) * i + Math.PI / 8));
+
+// The broken Virus, spike by spike (the same eight angles as the whole Virus, clockwise from just below the right):
+// how much of the spike is left (1 = whole but without its knob, 0 = snapped off at the core), and how far its
+// broken tip has drifted sideways, in radians (0 = no loose tip). Deliberately uneven and lopsided, so the outline
+// never reads as a ring of teeth, and no two whole spikes mirror each other.
+const BROKEN_SPIKES = Object.freeze([
+  { left: 0.55, drift: 0 }, // right, beside the crack badge
+  { left: 0, drift: 0 }, // under the crack badge
+  { left: 1, drift: 0 },
+  { left: 0.45, drift: 0.28 },
+  { left: 0, drift: 0 },
+  { left: 1, drift: 0 },
+  { left: 0.5, drift: -0.28 },
+  { left: 1, drift: 0 },
+]);
+
+// The crack across the broken Virus's core, in core radii: the crack badge's zig-zag, top to bottom.
+const CORE_CRACK = Object.freeze([[-0.15, -1.1], [0.3, -0.3], [-0.3, 0.2], [0.2, 1.1]]);
+
 /** The Virus at fractional cell coordinates (x, y); `vulnerable` changes its shape. */
 export function drawVirus(g, x, y, s, { vulnerable = false } = {}) {
   const cx = (x + 0.5) * s;
@@ -68,36 +90,81 @@ export function drawVirus(g, x, y, s, { vulnerable = false } = {}) {
   const r = s * 0.42;
   const core = r * 0.55;
   const spikeFrom = core * 0.95;
-  const spikeTo = vulnerable ? r * 0.72 : r;
-  const knob = Math.max(1, vulnerable ? 0 : r * 0.13);
+  if (vulnerable) {
+    drawBrokenVirus(g, cx, cy, s, r, core, spikeFrom);
+    return;
+  }
+  const knob = Math.max(1, r * 0.13);
   g.save();
-  g.strokeStyle = vulnerable ? SPRITE_COLORS.virusPale : SPRITE_COLORS.virus;
-  g.fillStyle = g.strokeStyle;
-  g.lineWidth = Math.max(1, s * (vulnerable ? 0.12 : 0.08));
+  g.strokeStyle = SPRITE_COLORS.virus;
+  g.fillStyle = SPRITE_COLORS.virus;
+  g.lineWidth = Math.max(1, s * 0.08);
   g.lineCap = 'round';
-  for (let i = 0; i < 8; i += 1) {
-    const a = (Math.PI / 4) * i + Math.PI / 8;
+  for (const a of VIRUS_SPIKE_ANGLES) {
     const ox = Math.cos(a);
     const oy = Math.sin(a);
     g.beginPath();
     g.moveTo(cx + ox * spikeFrom, cy + oy * spikeFrom);
-    g.lineTo(cx + ox * spikeTo, cy + oy * spikeTo);
+    g.lineTo(cx + ox * r, cy + oy * r);
     g.stroke();
-    if (!vulnerable && s >= 10) {
+    if (s >= 10) {
       g.beginPath();
-      g.arc(cx + ox * spikeTo, cy + oy * spikeTo, knob, 0, Math.PI * 2);
+      g.arc(cx + ox * r, cy + oy * r, knob, 0, Math.PI * 2);
       g.fill();
     }
   }
   g.beginPath();
   g.arc(cx, cy, core, 0, Math.PI * 2);
-  if (vulnerable) {
-    // Hollow: the core is an outline, so the change does not depend on colour.
-    g.lineWidth = Math.max(1, s * 0.1);
-    g.stroke();
-  } else {
-    g.fill();
-  }
+  g.fill();
+  g.restore();
+}
+
+/**
+ * The vulnerable Virus: the same core and spike angles, broken up. It is paler; a zig-zag crack splits the core;
+ * the knobs are gone; spikes are snapped off at uneven lengths or missing, and two broken tips drift loose.
+ */
+function drawBrokenVirus(g, cx, cy, s, r, core, spikeFrom) {
+  const reach = r - spikeFrom;
+  const at = (a, d) => [cx + Math.cos(a) * d, cy + Math.sin(a) * d];
+  g.save();
+  g.strokeStyle = SPRITE_COLORS.virusPale;
+  g.fillStyle = SPRITE_COLORS.virusPale;
+  g.lineWidth = Math.max(1, s * 0.065);
+  g.lineCap = 'butt';
+  BROKEN_SPIKES.forEach(({ left, drift }, i) => {
+    const a = VIRUS_SPIKE_ANGLES[i];
+    const snap = spikeFrom + reach * left;
+    if (left > 0) {
+      g.beginPath();
+      g.moveTo(...at(a, spikeFrom));
+      g.lineTo(...at(a, snap));
+      g.stroke();
+    }
+    if (drift !== 0 && s >= 14) {
+      // The broken-off tip: drifted sideways and tumbled, so it reads as a loose fragment, not a spike. It stays
+      // where the tip was radially, so it never touches the countdown ring.
+      const half = (r - snap) / 2;
+      const [mx, my] = at(a + drift, snap + half);
+      const tilt = a + drift + 0.8;
+      g.beginPath();
+      g.moveTo(mx - Math.cos(tilt) * half, my - Math.sin(tilt) * half);
+      g.lineTo(mx + Math.cos(tilt) * half, my + Math.sin(tilt) * half);
+      g.stroke();
+    }
+  });
+  g.beginPath();
+  g.arc(cx, cy, core, 0, Math.PI * 2);
+  g.fill();
+  g.clip();
+  g.strokeStyle = SPRITE_COLORS.virusInk;
+  g.lineWidth = Math.max(1, s * 0.06);
+  g.lineJoin = 'miter';
+  g.beginPath();
+  CORE_CRACK.forEach(([u, v], k) => {
+    if (k === 0) g.moveTo(cx + u * core, cy + v * core);
+    else g.lineTo(cx + u * core, cy + v * core);
+  });
+  g.stroke();
   g.restore();
 }
 

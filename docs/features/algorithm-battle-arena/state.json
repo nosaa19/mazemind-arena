@@ -3,7 +3,7 @@
   "slug": "algorithm-battle-arena",
   "title": "MazeMind Arena — Algorithm Battle Arena (GM Control Center slice)",
   "created_at": "2026-11-21T00:00:00Z",
-  "updated_at": "2026-12-04T17:05:04.596Z",
+  "updated_at": "2026-12-04T17:21:50.124Z",
   "repo_root": ".",
   "mode": "full",
   "git": {
@@ -211,7 +211,8 @@
         "qa_suite": "DONE 2026-12-05 (uncommitted): squad-qa-release wrote docs/qa/{README.md,test-cases.md,runs/_template.md,runs/2026-12-04-pr1-ow3.md} (17 cases, area IDs, M-xx map, per-step automation, OQ-1 AC-52, OQ-2 AC-72, QA-3) and moved the driver to scripts/qa/** (15 cases with drivers; repoRoot fallback fixed; lint fixes only). Orchestrator: package.json qa:browser, PR template line, CONTRIBUTING Browser QA section + docs/qa link, test-plan pointer + OW-3 grid + resolved gaps/QA-1/4/5. Verified: npm run verify exit 0 (1459 tests), 0 broken relative links, no personal paths/names, npm run qa:browser lists cases and launches nothing.",
         "ow3_auto": "DONE 2026-12-04 (squad-qa-release, orchestrator verified cleanup + key screenshots): headless Chrome 158.0.8127.108 + Edge 158.0.4370.61 over CDP. Edge 1280x720 M-01..M-14 pass; Chrome 1280x720 M-07..M-14 pass; 1280x600 M-04/06/07/10/11/14 pass both; M-09P/M-12P/M-13P pass both (fresh clone at ca51c4b, vite preview 4173); M-15 macOS fresh clone pass (npm ci, build, 1459 tests, lint, file:// notice; npm start not run). No product bug; no uncaught exceptions or unexpected CSP reports. Open for owner: QA-3 pink cog (M-10 step 5), M-07 step 11, human-judgement steps (auto* cells), AC-52 repeat-key reading, AC-72 5 s window note, Firefox/Safari, N-1, 1280x600 remainder, M-15 Linux/Windows. Grid recorded in test-plan.md.",
         "ci_ca51c4b": "2026-12-04: head ca51c4b: ubuntu x2 + windows success; macos-latest cancelled after 15 min, annotation: job not acquired by hosted runner (GitHub macOS arm64 capacity). Not a code failure; needs re-run or next push. 5c4de66, 7eea1b8, 4178fef all 4 green.",
-        "qa_decisions": "Owner 2026-12-05: QA-3 b (adjust sprite before merge -> squad-frontend), OQ-1 a (AC-52 reworded in PRD), OQ-2 a (AC-72 note in PRD). Commit + push of the QA suite approved."
+        "qa_decisions": "Owner 2026-12-05: QA-3 b (adjust sprite before merge -> squad-frontend), OQ-1 a (AC-52 reworded in PRD), OQ-2 a (AC-72 note in PRD). Commit + push of the QA suite approved.",
+        "qa3": "2026-12-05 squad-frontend (orchestrator verified): vulnerable Virus redesigned (broken: pale, cracked core, snapped/missing spikes, loose tips >=14px); normal Virus pixel-identical; test/ui/sprites.test.js 8 tests (4 fail on old sprite); verify exit 0, 70 files / 1467 tests; QA-RENDER-01 auto pass at 1280x720 and 1280x600. Docs updated (test-cases step 4, test-plan M-10 step 4, implementation-log). Owner 2026-12-05: reads well (Chrome); commit + push approved."
       },
       "artifacts": [
         "05-release/runbook.md"
@@ -583,7 +584,7 @@
         "Adjust before merge",
         "Follow-up"
       ],
-      "answer": "Owner 2026-12-05: Adjust before merge (drawVirus in ui/dom/render/sprites.js), then re-check QA-RENDER-01 step 5."
+      "answer": "Owner 2026-12-05: Adjust before merge (drawVirus in ui/dom/render/sprites.js), then re-check QA-RENDER-01 step 5. Redesigned 2026-12-05; owner: reads well (Chrome)."
     },
     {
       "id": "QA-OQ-1",
@@ -616,5 +617,5 @@
     "2026-12-04 npm audit fix (orchestrator): cross-spawn 7.0.6 -> 7.1.2 (transitive via eslint; GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, Windows-only). Lockfile only; npm audit 0; verify green; app bundle unchanged."
   ],
   "external": {},
-  "next_action": "Commit (QA suite; OW-3 results + decisions) and push to PR #1. Then dispatch squad-frontend for QA-3 drawVirus adjustment; verify; ask owner to commit+push it."
+  "next_action": "Owner: Firefox/Safari QA (incl. QA-RENDER-01 step 5 re-check), N-1 or n/a, human-judgement steps, PR #1 checklists, private vulnerability reporting, merge with a merge commit once all 4 CI legs are green."
 }

@@ -486,7 +486,7 @@ status and the Event Log reason match `test/fixtures/agents/README.md`.
    only colour). Take control of the Runner. **Expected:** steering arrows and a d-pad badge.
 4. Stop. Enable Power pellets in Settings, Restart, and steer the Runner (manual control) onto a pellet.
    **Expected:**
-   - the Virus becomes a hollow core with retracted spikes, plus a crack badge;
+   - the Virus breaks up: it turns pale, a zig-zag crack splits its core, and its spikes are snapped off or missing (with loose broken tips on larger cells), plus a crack badge (redesigned for QA-3; before, it was a hollow core with retracted spikes);
    - a countdown ring shrinks steadily;
    - Game Status shows the vulnerable ticks remaining.
 5. **Cosmetic check (implementation log F3, owner judgement):** at 1× and at 4×, look at the vulnerable Virus at
@@ -696,7 +696,7 @@ the run report [`docs/qa/runs/2026-12-04-pr1-ow3.md`](../../../qa/runs/2026-12-0
 | M-09 fixture pass (dev) | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
 | M-09P fixture pass (preview) | pass (auto) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto) | pending owner QA |
 | M-10 rendering | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
-| M-10 step 5 vulnerable Virus (`reads well` / `pink cog`) | pink cog (owner): adjust, QA-3 b | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pink cog (owner): adjust, QA-3 b | pending owner QA |
+| M-10 step 5 vulnerable Virus (`reads well` / `pink cog`) | reads well (owner, after the QA-3 redesign) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA (re-check after the QA-3 redesign) | pending owner QA |
 | M-11 teleport, freeze, manual | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
 | M-12 hostile, network, CSP (dev) | pass (auto) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto) | pending owner QA |
 | M-12P hostile, network, CSP (preview) | pass (auto) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto) | pending owner QA |
@@ -766,6 +766,6 @@ short re-confirmation at this size is enough (record `pass` or `fail`).
 |---|---|---|---|
 | QA-1 | The `console-flood` flake can turn a CI leg red on a busy runner. What is an acceptable fix? | (a) The backend's in-flight fix makes the fixture's timing independent of load (recommended). (b) Raise the decision timeout for that one test case. (c) Vitest's `retry` for that file, which adds no dependency but can hide real regressions. | (a) Done: the virtual sandbox clock (see Known gaps). |
 | QA-2 | After a game in which an agent was "Disabled — timeouts", the Players panel shows "OK" again once the game is Ended. This matches api-contract §E.5 (Ended shows only loading, error, sandbox_unavailable, ok or random), and the Event Log keeps the `fallback: disabled` row. Is that the intended student experience? | (a) Keep it as contracted. (b) Keep the last in-game status visible in Ended (a §E.5 contract change). | |
-| QA-3 | The vulnerable Virus may read as a "pink cog" (M-10 step 5). | (a) Keep the sprite. (b) Adjust `drawVirus` in `ui/dom/render/sprites.js` before release (isolated change). (c) Carry it over as a cosmetic follow-up. | (b) Owner 2026-12-05: pink cog, adjust before merge. Tracked as QA-3 in `docs/qa/test-cases.md`. |
+| QA-3 | The vulnerable Virus may read as a "pink cog" (M-10 step 5). | (a) Keep the sprite. (b) Adjust `drawVirus` in `ui/dom/render/sprites.js` before release (isolated change). (c) Carry it over as a cosmetic follow-up. | (b) Owner 2026-12-05: pink cog, adjust before merge. Redesigned the same day; the owner judged the new look `reads well` (Chrome). Tracked as QA-3 in `docs/qa/test-cases.md`. |
 | QA-4 | The README "Status" line names the feature branch, so it goes stale after merge. | (a) Update it at release. (b) Leave it until the next run. | (a) Done: the status line no longer names the branch. |
 | QA-5 | For the CI floor leg, `actions/setup-node` gets both `node-version` and `node-version-file`. It uses `node-version` and logs a warning annotation on that leg. Is that acceptable? | (a) Accept the annotation. (b) Set `node-version-file` only on the `.nvmrc` legs (a workflow change by the orchestrator). | (b) Done: one `setup-node` step per input in `.github/workflows/ci.yml`. |
