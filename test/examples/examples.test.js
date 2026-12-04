@@ -4,6 +4,7 @@
 // roles and names match examples/catalog.json, so the UI can offer them as built-in examples.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { END_REASONS } from '../../engine/index.js';
@@ -74,7 +75,8 @@ describe('each example against the fallback, standard test config (AC-33)', () =
 
 describe('the examples are student scripts (AC-33, AC-81)', () => {
   it('lint clean under the student-script block, where only the guaranteed globals exist', async () => {
-    const eslint = new ESLint({ cwd: new URL('.', REPO_ROOT).pathname });
+    // fileURLToPath, not URL#pathname: on Windows the pathname is "/D:/a/…", which is not a usable cwd.
+    const eslint = new ESLint({ cwd: fileURLToPath(REPO_ROOT) });
     const results = await eslint.lintFiles(CATALOG.map((e) => `examples/${e.file}`));
     expect(results.map((r) => r.messages)).toEqual(CATALOG.map(() => []));
     const probe = await eslint.lintText('fetch("x");\nfunction decideMove() { return "UP"; }\n', { filePath: 'examples/__probe__.js' });
