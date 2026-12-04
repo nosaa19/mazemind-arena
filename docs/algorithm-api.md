@@ -321,13 +321,12 @@ Other things worth knowing:
 
 ## Known per-browser gaps
 
-These were found by the sandbox spike in Chrome 157, Edge 158, Firefox 160 and Safari 26.5 (all on macOS). Every blocked name above was unreachable in all four browsers. What differs:
+These were found by the sandbox spike in Chrome 157, Edge 158, Firefox 160 and Safari 26.5 (all on macOS), first in November 2026 and again with the current harness in December 2026. Every blocked name above was unreachable in all four browsers. The re-run also confirmed that the browser's own `crypto` can no longer be reached around the seeded one. What differs:
 
 | Browser | Gap | What you see |
 |---|---|---|
 | Firefox | A syntax error in your file, including a static `import` or `export`, is reported without a message or a line number. | "Syntax error (line unknown)". The "ES modules are not supported" hint is still added when your file contains `import` or `export`. Open the file in an editor, or load it in another browser, to find the line. |
 | All | A Worker script that fails to load at all also arrives with no message and no line, so it looks the same as the Firefox case above. With this app's policy (`worker-src 'self' blob:`) that only happens on a misconfigured server. | "Syntax error (line unknown)" |
-| All four (tested harness) | With the harness version the spike first tested, the browser's own `crypto` getter could still be recovered from a prototype and called, which gives unseeded values. The harness now deletes `crypto` from the whole prototype chain, both at lockdown and after boot. A re-run of the spike confirms this per browser; any browser where it does not hold will be listed here. | Nothing, once confirmed. |
 | Firefox, Safari | Firefox does not raise a CSP violation event for `EventSource` inside a Worker, and Safari raises none inside Workers. The requests are still refused, as the browser console shows. | Nothing (this only affects how the spike gathers evidence). |
 | Firefox, Safari | `performance.now()` resolution is 1 ms (see above). | Decision times in whole milliseconds. |
 

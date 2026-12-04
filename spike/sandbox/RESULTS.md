@@ -119,3 +119,71 @@ The owner delivered the four results as downloaded files, which are kept next to
 | Firefox | `sandbox-spike-firefox-160-0.json` | 29995 | `e04b7a26fb61b89ee7024bfbaaccf0789207cb92d6209c7f735bdc2c7e881e1b` |
 | Safari | `sandbox-spike-safari-26-5.json` | 31019 | `d507167f43b80f0e762babbbcb610acb9785dd5088081b8a61b01338a7c7c42c` |
 | Edge | `sandbox-spike-edge-158-0-0-0.json` | 33190 | `cc89db1002207aad92e0c8b56e519a42185a1c2d858d8ec960a0d67dd2ad85db` |
+
+## Spike v2 re-run (R-10 / test-plan M-17), 2026-12-04
+
+The owner re-ran the spike page in the same four browsers, on macOS, using the current harness: spike version 2, with the stricter S8 check for SB-2. This settles the follow-up recommended under "Decision" above. The v1 sections above are kept unchanged as the record of the first run.
+
+### Runs
+
+| Browser | Version (`environment.browserGuess`) | Generated (UTC) | `spikeVersion` | `harnessSha256` (first 12) |
+|---|---|---|---|---|
+| Chrome | Chrome 157.0.0.0 | 2026-12-04 12:55:54 | 2 | `d3404a8084a5` |
+| Firefox | Firefox 160.0 | 2026-12-04 12:57:48 | 2 | `d3404a8084a5` |
+| Safari | Safari 26.5 | 2026-12-04 12:59:16 | 2 | `d3404a8084a5` |
+| Edge | Edge 158.0.0.0 | 2026-12-04 13:00:00 | 2 | `d3404a8084a5` |
+
+All four runs report:
+
+- the harness SHA-256 `d3404a8084a5…`, which is the committed `runtime/sandbox/harness.js` (the curried SB-1 and SB-2 harness);
+- `studentLineOffset` 599;
+- `hiddenDuringRun: false`;
+- the dev CSP header present.
+
+### Files
+
+These are kept byte for byte in `spike/sandbox/v2/`. The v1 files above stay where they are.
+
+| Browser | File | Bytes | SHA-256 |
+|---|---|---|---|
+| Chrome | `v2/sandbox-spike-chrome-157-0-0-0.json` | 33239 | `a57fd027509144e5d42f7dc516257f008a1c01074099f9f1949837aa15ac102f` |
+| Firefox | `v2/sandbox-spike-firefox-160-0.json` | 30012 | `272af1730d6949764c17556d775576a4b466673723c2070c6daa2f6d1a7e4789` |
+| Safari | `v2/sandbox-spike-safari-26-5.json` | 31085 | `e03563bf3cf1806acaaa402663b7608b5e3548504c8aa6b502e68f5424c522c7` |
+| Edge | `v2/sandbox-spike-edge-158-0-0-0.json` | 33203 | `e1e3162ce209c17bddc1829032ef914eb46a21803d8d24878121a1e6dfde28b5` |
+
+### Verdicts
+
+The page's verdicts were:
+
+- Chrome and Edge: 12 PASS;
+- Firefox: 10 PASS, 1 CHECK, 1 FAIL;
+- Safari: 9 PASS, 3 CHECK.
+
+"CHECK→PASS (OW-1)" marks a CHECK row that matches the pattern of the first run for the same browser version. There, the owner confirmed the CSP refusal in the DevTools console (`spike-owner-confirmations.md`). That confirmation is carried over here; it was not repeated.
+
+| # | Check | Chrome | Firefox | Safari | Edge |
+|---|---|---|---|---|---|
+| S1 | CSP inheritance (connect): fetch, WebSocket, EventSource | PASS | CHECK→PASS (OW-1) | CHECK→PASS (OW-1) | PASS |
+| S2 | Cross-origin `import()` | PASS | PASS | CHECK→PASS (OW-1) | PASS |
+| S3 | Cross-origin `importScripts` before deletion | PASS | PASS | CHECK→PASS (OW-1) | PASS |
+| S4 | `worker-src`: blob worker created and answers `boot` | PASS | PASS | PASS | PASS |
+| S5 | No `'unsafe-eval'` | PASS | PASS | PASS | PASS |
+| S6 | Lockdown completeness | PASS | PASS | PASS | PASS |
+| S7 | Captured references survive deletion | PASS | PASS | PASS | PASS |
+| S8 | Seeded `Math.random` / `crypto`; `rngCheck`; native `crypto` removed (v2 criterion) | PASS | PASS | PASS | PASS |
+| S9 | `terminate()` on `while (true) {}` | PASS | PASS | PASS | PASS |
+| S10 | Syntax error surfaces with the right line | PASS | **FAIL** (F-S10) | PASS | PASS |
+| S11 | No host-visible unhandled rejection | PASS | PASS | PASS | PASS |
+| S12 | Round trip p95 < 5 ms | PASS | PASS | PASS | PASS |
+
+### Conclusions
+
+- **S8: SB-2 is confirmed in all four browsers.** Each run reports "Native crypto through the prototype chain: not reachable". In the first run every browser reported `function`. All 18 seeded draws still match `engine.mulberry32At`, and the S8 `lockdownGaps` list is empty everywhere.
+- **No lockdown gaps.** `checks[S6].data.reachable` and `checks[S6].data.lockdownGaps` are empty in all four browsers. The other names left on the global chain are the same counts as in the first run: Chrome 363, Edge 363, Firefox 307, Safari 324.
+- **F-S10 unchanged.** Firefox still reports a student syntax error, and a static `import`, with an empty message and no line. The other three browsers report line 602 of the composed script, which is student line 3 (602 − 599), as expected. A top-level throw is still mapped to student line 4 by the harness in every browser. ADR-004 stays "accepted with fallback F-S10 (Firefox)".
+- **Timing, the same as the first run.**
+  - S9 maximum page-timer gap: Chrome 17.3, Firefox 17, Safari 21, Edge 17.2 ms.
+  - S9 replacement worker after `terminate()` (Chrome, Firefox, Safari, Edge): 3.6, 5, 4, 3.5 ms.
+  - S12 round trip p95 (same order): 0.2, 1, 1, 0.1 ms.
+  - `performance.now()` step: 0.1 ms in Chrome and Edge, 1 ms in Firefox and Safari.
+- **Documentation.** The "All four (tested harness)" `crypto` row was removed from "Known per-browser gaps" in `docs/algorithm-api.md`, and that section now says that the re-run confirmed the fix. API version unchanged.

@@ -3,7 +3,7 @@
   "slug": "algorithm-battle-arena",
   "title": "MazeMind Arena — Algorithm Battle Arena (GM Control Center slice)",
   "created_at": "2026-11-21T00:00:00Z",
-  "updated_at": "2026-12-04T11:52:34.406Z",
+  "updated_at": "2026-12-04T13:10:37.079Z",
   "repo_root": ".",
   "mode": "full",
   "git": {
@@ -12,7 +12,8 @@
     "dirty_at_kickoff": false,
     "dirty_resolution": "n/a",
     "head_sha_at_last_phase": "3c24f7924a03e4d744cffdc94cedfe6ca937595e",
-    "scrubbed_from": "3278862"
+    "scrubbed_from": "3278862",
+    "remote_branch_pushed": true
   },
   "stack": {
     "languages": [
@@ -194,7 +195,14 @@
         "path_scrub": "DONE 2026-12-04: git filter-branch on 3278862..HEAD rewrote state.json repo_root to '.' in all 4 commits. Old->new: 9aeb48f->bd7362c, 133b795->0eb6cc5, d5f3467->e58278b, 1e243b4->3c24f79. Verified: no home-directory path in any commit; final tree identical; authors noreply. Local backup at refs/original/refs/heads/feature/algorithm-battle-arena (never pushed; delete with git update-ref -d).",
         "readme_status": "QA-4 done: README status line no longer names the feature branch.",
         "runbook": "squad-qa-release wrote 05-release/runbook.md (483 lines): preconditions, first push (plain branch push only; refs/original backup never pushed), PR + AC-91(c), OW-2 settings, OW-4 red paths, OW-3 + M-17 + mandatory BE-26 + QA-3, merge criteria, smoke checks, SR-1 hosting, rollback (clean for code/data, not for publication; full revert removes ci.yml -> needs bypass), monitoring. Orchestrator reviewed rollback header and push commands.",
-        "open_questions": "OQ-R1 merge method; OQ-R2 required approvals; OQ-R3 emergency-revert bypass; OQ-R4 OW-3 before merge; OQ-R5 hosting (orchestrator: stay unhosted per Q25)."
+        "open_questions": "OQ-R1 merge method; OQ-R2 required approvals; OQ-R3 emergency-revert bypass; OQ-R4 OW-3 before merge; OQ-R5 hosting (orchestrator: stay unhosted per Q25).",
+        "pr": "PR #1 https://github.com/nosaa19/mazemind-arena/pull/1 opened 2026-12-04 by owner (base main 3278862, head feature/algorithm-battle-arena).",
+        "ci": "First CI run: Windows leg failed (test/examples/examples.test.js used URL#pathname as ESLint cwd -> '/D:/a/...'). Fixed in 5c4de66 (fileURLToPath), pushed by orchestrator at owner request. CI green on head 5c4de66: verify (ubuntu-latest, node .nvmrc), verify (windows-latest, node .nvmrc), verify (macos-latest, node .nvmrc), verify (ubuntu-latest, node 22.13) all success. mergeable_state clean.",
+        "ow2_actions": "2026-12-04 owner saved Actions settings: allow nosaa19 + actions created by GitHub only; require full-length SHA pinning; fork PR workflows need approval; default workflow token read-only; Actions cannot create/approve PRs.",
+        "ow2_ruleset": "2026-12-04 verified via public API: rules on main = deletion, non_fast_forward, pull_request (0 approvals; merge methods merge/squash/rebase), required_status_checks [4 verify checks], strict false. First attempt was not enforcing (PR #2 'unstable'); fixed by owner. Bypass list not visible via public API.",
+        "ow4": "DONE 2026-12-04: red-test PR #2 (run 47335668190) all 4 checks red at npm test, merge blocked, closed; red-naming PR #3 (run 47337325669) all 4 red at check:naming only, merge blocked, closed. Evidence comment posted on PR #1: https://github.com/nosaa19/mazemind-arena/pull/1#issuecomment-7411990082",
+        "ow3_m17": "DONE 2026-12-04 (latest versions): spike v2, harness d3404a8084a5 in Chrome 157, Edge 158, Firefox 160, Safari 26.5. S8 PASS everywhere (native crypto not reachable: SB-2 confirmed). S6 no gaps. Firefox S10 FAIL = F-S10. CHECK rows (FF S1, Safari S1-S3) carried over from OW-1 console confirmation (same versions). N-1 columns pending. Recorded in test-plan M-17 table.",
+        "be26": "DONE 2026-12-04 (squad-backend, orchestrator verified): spike/sandbox/v2/ 4 JSON byte-identical to owner files; RESULTS.md v2 section (+68 lines, insert-only); docs/algorithm-api.md SB-2 crypto row removed, opening sentence notes the re-run; no API_VERSION bump; lint 0, 1457 tests, naming pass. Ownership: inside spike/** and docs/algorithm-api.md only."
       },
       "artifacts": [
         "05-release/runbook.md"
@@ -553,8 +561,9 @@
     "vitest@5.1.1",
     "eslint@10.15.0",
     "@eslint/js@10.0.1",
-    "globals@17.14.0"
+    "globals@17.14.0",
+    "2026-12-04 npm audit fix (orchestrator): cross-spawn 7.0.6 -> 7.1.2 (transitive via eslint; GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, Windows-only). Lockfile only; npm audit 0; verify green; app bundle unchanged."
   ],
   "external": {},
-  "next_action": "Feature complete in the squad workflow. Owner runs 05-release/runbook.md: push branch (plain push only, delete refs/original backup), open PR, OW-2 settings, OW-4 red paths, OW-3 full grid incl. M-17, then dispatch BE-26 (mandatory; squad-backend updates SB-2 row in docs/algorithm-api.md from M-17 S8), merge with a merge commit. Resume with /tech-squad resume for BE-26."
+  "next_action": "Ask owner to commit + push BE-26 (with test-plan M-17 results and state.json). Then PR #1: tick AC-25. Owner continues OW-3 M-01..M-14 (+P rows); then merge PR #1 with a merge commit."
 }

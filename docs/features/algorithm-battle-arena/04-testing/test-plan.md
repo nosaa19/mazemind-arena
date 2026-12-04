@@ -642,20 +642,22 @@ Dev server only (`npm start`). The spike page is not part of the build. Follow `
 
 | Check | Chrome N | Chrome N−1 | Firefox N | Firefox N−1 | Safari N | Safari N−1 | Edge N | Edge N−1 |
 |---|---|---|---|---|---|---|---|---|
-| Browser version tested | | | | | | | | |
-| `harnessSha256` (first 12) | | | | | | | | |
-| S1 CSP connect | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| S2 cross-origin `import()` | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| S3 cross-origin `importScripts` | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| S4 blob worker boots | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| S5 no `'unsafe-eval'` | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| S6 lockdown completeness | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| S7 captured references | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| **S8 seeded RNG; native `crypto` not reachable** | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| S9 `terminate()` | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| S10 syntax error line | pending owner QA | pending owner QA | pending owner QA (FAIL expected) | pending owner QA (FAIL expected) | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| S11 no unhandled rejection | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| S12 round trip p95 | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
+| Browser version tested | 157.0.0.0 |  | 160.0 |  | 26.5 |  | 158.0.0.0 |  |
+| `harnessSha256` (first 12) | d3404a8084a5 |  | d3404a8084a5 |  | d3404a8084a5 |  | d3404a8084a5 |  |
+| S1 CSP connect | pass | pending owner QA | CHECK→PASS (carried) | pending owner QA | CHECK→PASS (carried) | pending owner QA | pass | pending owner QA |
+| S2 cross-origin `import()` | pass | pending owner QA | pass | pending owner QA | CHECK→PASS (carried) | pending owner QA | pass | pending owner QA |
+| S3 cross-origin `importScripts` | pass | pending owner QA | pass | pending owner QA | CHECK→PASS (carried) | pending owner QA | pass | pending owner QA |
+| S4 blob worker boots | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA |
+| S5 no `'unsafe-eval'` | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA |
+| S6 lockdown completeness | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA |
+| S7 captured references | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA |
+| **S8 seeded RNG; native `crypto` not reachable** | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA |
+| S9 `terminate()` | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA |
+| S10 syntax error line | pass | pending owner QA | fail (F-S10, accepted) | pending owner QA | pass | pending owner QA | pass | pending owner QA |
+| S11 no unhandled rejection | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA |
+| S12 round trip p95 | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA |
+
+**Results, 2026-12-04 (latest versions; owner run, spike v2):** S8 PASS in all four browsers, with native `crypto` through the prototype chain **not reachable**, so SB-2 is confirmed. S6: no lockdown gaps. Firefox S10 FAIL is the accepted F-S10. The CHECK rows (Firefox S1, Safari S1–S3) are the same browser versions and the same pattern as OW-1, where the console confirmed the CSP refusal, so they are carried over as CHECK→PASS. Previous-version (N−1) columns are still pending. JSON: `spike/sandbox/v2/` (added in BE-26).
 
 ### Pass/fail grids
 
@@ -686,7 +688,7 @@ re-runs on `npm run build && npm run preview`.
 | M-13 tick rate, long tasks (dev) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
 | M-13P tick rate, long tasks (preview) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
 | M-14 Event Log, keyboard, a11y | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-17 spike re-run (R-10) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
+| M-17 spike re-run (R-10) | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA |
 
 #### Inner viewport 1280×600
 
