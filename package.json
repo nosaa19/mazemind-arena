@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "lint": "eslint . --max-warnings=0",
     "check:naming": "node scripts/check-naming.mjs",
+    "qa:browser": "node scripts/qa/run.mjs",
     "verify": "npm run lint && npm test && npm run build && npm run check:naming"
   },
   "devDependencies": {

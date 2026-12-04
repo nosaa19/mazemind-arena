@@ -25,7 +25,8 @@ npm run check:naming  # project naming check
 ```
 
 `npm run verify` runs all four. Please do not add another test framework (no Playwright, jsdom, happy-dom or
-Vitest browser mode): behaviour that only a real browser can show is covered by a manual QA checklist instead.
+Vitest browser mode): behaviour that only a real browser can show is covered by the QA checklist in
+[`docs/qa/`](docs/qa/README.md) instead.
 Scripts must work on Windows too, so no `rm -rf` or `VAR=value command` in `package.json`.
 
 ## How the code is organised
@@ -81,6 +82,15 @@ MazeMind Arena is an original game in the maze-chase genre. Please:
 
 By contributing, you agree that your contribution is licensed under the [MIT License](LICENSE), the same licence as
 the project. There is no contributor licence agreement.
+
+## Browser QA
+
+The QA cases in [`docs/qa/test-cases.md`](docs/qa/test-cases.md) are the checks a person runs in a real browser.
+Run the ones your change touches before you ask for review, and update the cases when behaviour or the UI changes.
+Before a release, the whole list is run in Chrome, Edge, Firefox and Safari, and recorded in `docs/qa/runs/`.
+
+`npm run qa:browser` is an optional helper that drives headless Chrome or Edge through many of these cases. It uses
+only Node, needs no extra packages, and is not part of `npm test` or CI. See [`docs/qa/README.md`](docs/qa/README.md).
 
 ## Pull requests
 

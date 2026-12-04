@@ -11,6 +11,7 @@
 - [ ] Naming: the food-collecting agent is the **Runner** and the product is **MazeMind Arena** (AC-57).
 - [ ] If the observation, rules or PRNG changed: `docs/algorithm-api.md`, its changelog and the version constant are updated (AC-32).
 - [ ] If the map file shape changed: `formatVersion` and `docs/map-format.md` are updated (AC-43).
+- [ ] If behaviour or the UI changed: the cases in `docs/qa/test-cases.md` are updated (see `docs/qa/README.md`).
 - [ ] I agree my contribution is licensed under the MIT License (AC-59).
 
 ## Reviewer checklist (AC-91 c)
