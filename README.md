@@ -5,8 +5,8 @@ plain JavaScript: the **Runner**, which collects food and avoids capture, and th
 A **Game Master** runs the match live from a control center: pause, change speed, teleport or freeze agents,
 steer them by hand, and redraw the maze while the game is running. Every intervention is logged.
 
-> **Status:** early development. The first slice (engine, practice sandbox and Game Master Control Center) is being
-> built on the `feature/algorithm-battle-arena` branch.
+> **Status:** early development. The first slice is in place: the game engine, the practice sandbox and the Game
+> Master Control Center, running in the browser. Student accounts, tournaments and server-side matches come later.
 
 ## Quickstart
 

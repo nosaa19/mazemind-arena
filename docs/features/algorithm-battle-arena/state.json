@@ -3,7 +3,7 @@
   "slug": "algorithm-battle-arena",
   "title": "MazeMind Arena — Algorithm Battle Arena (GM Control Center slice)",
   "created_at": "2026-11-21T00:00:00Z",
-  "updated_at": "2026-12-04T10:46:23.114Z",
+  "updated_at": "2026-12-04T11:52:34.406Z",
   "repo_root": ".",
   "mode": "full",
   "git": {
@@ -11,7 +11,8 @@
     "base_sha": "327886249d38150da7fa66a36408ef2364ee1a3c",
     "dirty_at_kickoff": false,
     "dirty_resolution": "n/a",
-    "head_sha_at_last_phase": "133b795e9fe300e9eb4709e733d3e99be96f15d6"
+    "head_sha_at_last_phase": "3c24f7924a03e4d744cffdc94cedfe6ca937595e",
+    "scrubbed_from": "3278862"
   },
   "stack": {
     "languages": [
@@ -70,7 +71,7 @@
         "notes": "Approved PRD rev 2 as-is. Q26: one-step undo, no Redo (cleared by Start/Restart/Load/New map). Q27: MIT copyright line \"Copyright (c) 2026 MazeMind Arena contributors\".",
         "at": "2026-11-21T15:07:39.273Z"
       },
-      "commit_sha": "9aeb48f9851beab51df3ccf04ed50cbafb86111d"
+      "commit_sha": "bd7362c1e27f1ccbac4ae1d767180e8804f9c495"
     },
     {
       "name": "planning",
@@ -97,7 +98,7 @@
         "notes": "Approved planning docs. Node: pin 26 LTS, support >=22.13 (owner asked for latest stable; floor raised from 22.12 because ESLint 10 needs ^22.13.0). OQ-P2: owner runs the sandbox spike page in Chrome/Firefox/Safari/Edge when BE-1 lands. OQ-P3: owner will enable GitHub private vulnerability reporting and a branch rule requiring CI on main before merge. Accepted tech calls: AC-82 realised as composeAgentScript+harness.js (no eval), TB-1(a) .md allowed in ui/dom imports, TB-2(a) optional deps for createWorkerExecutorFactory, crash thrash guard (3 crash-recoveries -> crashed/Error).",
         "at": "2026-11-21T17:18:51.615Z"
       },
-      "commit_sha": "133b795e9fe300e9eb4709e733d3e99be96f15d6"
+      "commit_sha": "0eb6cc53605913cfd155517f2ed481130ab47760"
     },
     {
       "name": "developing",
@@ -151,7 +152,7 @@
         "notes": "Approved Developing: npm run verify green (lint 0, 1310 tests in 63 files on Node 26 + 22, build green, naming pass); ownership violations none. Owner chose 'Scrub before push' for the absolute local path in unpushed commits 9aeb48f/133b795 (state.json repo_root): rewrite those commits during Release, before the first push.",
         "at": "2026-11-28T06:55:51.032Z"
       },
-      "commit_sha": "d5f3467"
+      "commit_sha": "e58278bc0209a6b311a1c2892639ac086b66aa73"
     },
     {
       "name": "testing",
@@ -178,17 +179,31 @@
         "decision": "approve",
         "notes": "Approved Testing (verify green, 1457 tests; CR-1/3/4 + FL-1 + QA-5 fixed; browser QA pending owner OW-3). Owner asked to run /security-review before the Testing commit: done, no findings; SR-1 carried to Release runbook.",
         "at": "2026-12-04T10:46:23.114Z"
-      }
+      },
+      "commit_sha": "3c24f7924a03e4d744cffdc94cedfe6ca937595e"
     },
     {
       "name": "release",
-      "status": "in_progress",
+      "status": "approved",
       "revision_count": 0,
       "todo": [
-        "Before any push: rewrite history from 9aeb48f onward so no commit contains the absolute local path (owner decision PATH-SCRUB). Verify with git log -p | grep before handing over.",
         "SR-1: runbook must require PROD CSP as response headers (or <meta http-equiv> equivalent) on any static host before announcing; docs/algorithm-api.md network claim depends on it.",
         "QA-4: update README 'Status' line (names the feature branch) at release."
-      ]
+      ],
+      "progress": {
+        "path_scrub": "DONE 2026-12-04: git filter-branch on 3278862..HEAD rewrote state.json repo_root to '.' in all 4 commits. Old->new: 9aeb48f->bd7362c, 133b795->0eb6cc5, d5f3467->e58278b, 1e243b4->3c24f79. Verified: no home-directory path in any commit; final tree identical; authors noreply. Local backup at refs/original/refs/heads/feature/algorithm-battle-arena (never pushed; delete with git update-ref -d).",
+        "readme_status": "QA-4 done: README status line no longer names the feature branch.",
+        "runbook": "squad-qa-release wrote 05-release/runbook.md (483 lines): preconditions, first push (plain branch push only; refs/original backup never pushed), PR + AC-91(c), OW-2 settings, OW-4 red paths, OW-3 + M-17 + mandatory BE-26 + QA-3, merge criteria, smoke checks, SR-1 hosting, rollback (clean for code/data, not for publication; full revert removes ci.yml -> needs bypass), monitoring. Orchestrator reviewed rollback header and push commands.",
+        "open_questions": "OQ-R1 merge method; OQ-R2 required approvals; OQ-R3 emergency-revert bypass; OQ-R4 OW-3 before merge; OQ-R5 hosting (orchestrator: stay unhosted per Q25)."
+      },
+      "artifacts": [
+        "05-release/runbook.md"
+      ],
+      "gate": {
+        "decision": "approve",
+        "notes": "Approved Release runbook. OQ-R1 merge commit; OQ-R2 0 required approvals (status checks only); OQ-R3 add Repository admin to main ruleset bypass list; OQ-R4 full OW-3 grid (M-01..M-17) + BE-26 before merge; OQ-R5 stay unhosted (Q25).",
+        "at": "2026-12-04T11:52:34.406Z"
+      }
     }
   ],
   "ownership": {
@@ -496,6 +511,41 @@
         "Scrub before push"
       ],
       "answer": "Scrub before push: rewrite the two local commits during Release so the path never reaches GitHub (nothing pushed yet)."
+    },
+    {
+      "id": "OQ-R1",
+      "phase": "release",
+      "question": "OQ-R1",
+      "options": [],
+      "answer": "Merge commit"
+    },
+    {
+      "id": "OQ-R2",
+      "phase": "release",
+      "question": "OQ-R2",
+      "options": [],
+      "answer": "0 approvals, status checks only"
+    },
+    {
+      "id": "OQ-R3",
+      "phase": "release",
+      "question": "OQ-R3",
+      "options": [],
+      "answer": "Admin bypass now"
+    },
+    {
+      "id": "OQ-R4",
+      "phase": "release",
+      "question": "OQ-R4",
+      "options": [],
+      "answer": "Full OW-3 grid + BE-26 before merge"
+    },
+    {
+      "id": "OQ-R5",
+      "phase": "release",
+      "question": "OQ-R5",
+      "options": [],
+      "answer": "Stay unhosted (Q25)"
     }
   ],
   "deps_installed": [
@@ -506,5 +556,5 @@
     "globals@17.14.0"
   ],
   "external": {},
-  "next_action": "Release: dispatch squad-qa-release for 05-release/runbook.md (no deploy, no push; include SR-1 CSP-on-hosting, PATH-SCRUB history rewrite before first push, OW-2/OW-3/OW-4, BE-26, SH-9 PR checklist). Review rollback section, then Release gate."
+  "next_action": "Feature complete in the squad workflow. Owner runs 05-release/runbook.md: push branch (plain push only, delete refs/original backup), open PR, OW-2 settings, OW-4 red paths, OW-3 full grid incl. M-17, then dispatch BE-26 (mandatory; squad-backend updates SB-2 row in docs/algorithm-api.md from M-17 S8), merge with a merge commit. Resume with /tech-squad resume for BE-26."
 }
