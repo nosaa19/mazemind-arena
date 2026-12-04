@@ -3,7 +3,7 @@
   "slug": "algorithm-battle-arena",
   "title": "MazeMind Arena — Algorithm Battle Arena (GM Control Center slice)",
   "created_at": "2026-11-21T00:00:00Z",
-  "updated_at": "2026-12-04T14:02:45.273Z",
+  "updated_at": "2026-12-04T17:05:04.596Z",
   "repo_root": ".",
   "mode": "full",
   "git": {
@@ -206,7 +206,12 @@
         "qa_findings": [
           "QA-F1 (M-02 step 7, Chrome, 2026-12-04): oversized big.js shows no visible message. Orchestrator repro (headless Chrome 1280x720): rejection works and message is written, but players status line renders at y=704-736, outside left column visible area (46-558), 428px below Load button. Same append-last pattern in map-tools, map-preview, gm-controls. Dispatched to squad-frontend.",
           "QA-F1 FIXED (squad-frontend, orchestrator verified 2026-12-04): status lines moved under their triggering controls in players, map-tools, map-preview, gm-controls; statusRegion scrolls non-empty messages into view (block nearest, no focus change); shell.test guard. Orchestrator re-measure: players message at y=337-370, 62px below Load button, visible at 1280x720 and 1280x600 (hit-test p.status-line). verify green (1459 tests). Owner to re-check M-02 step 7, M-07 import errors, M-05/M-11 refusals, M-14 focus."
-        ]
+        ],
+        "ow3_grid": "Owner, Chrome 158.0.8127.108 incognito: M-01..M-06 pass (incl. M-02 step 7 after QA-F1). Test-plan steps M-05 #4 and M-06 #13 reworded for clarity (uncommitted).",
+        "qa_suite": "DONE 2026-12-05 (uncommitted): squad-qa-release wrote docs/qa/{README.md,test-cases.md,runs/_template.md,runs/2026-12-04-pr1-ow3.md} (17 cases, area IDs, M-xx map, per-step automation, OQ-1 AC-52, OQ-2 AC-72, QA-3) and moved the driver to scripts/qa/** (15 cases with drivers; repoRoot fallback fixed; lint fixes only). Orchestrator: package.json qa:browser, PR template line, CONTRIBUTING Browser QA section + docs/qa link, test-plan pointer + OW-3 grid + resolved gaps/QA-1/4/5. Verified: npm run verify exit 0 (1459 tests), 0 broken relative links, no personal paths/names, npm run qa:browser lists cases and launches nothing.",
+        "ow3_auto": "DONE 2026-12-04 (squad-qa-release, orchestrator verified cleanup + key screenshots): headless Chrome 158.0.8127.108 + Edge 158.0.4370.61 over CDP. Edge 1280x720 M-01..M-14 pass; Chrome 1280x720 M-07..M-14 pass; 1280x600 M-04/06/07/10/11/14 pass both; M-09P/M-12P/M-13P pass both (fresh clone at ca51c4b, vite preview 4173); M-15 macOS fresh clone pass (npm ci, build, 1459 tests, lint, file:// notice; npm start not run). No product bug; no uncaught exceptions or unexpected CSP reports. Open for owner: QA-3 pink cog (M-10 step 5), M-07 step 11, human-judgement steps (auto* cells), AC-52 repeat-key reading, AC-72 5 s window note, Firefox/Safari, N-1, 1280x600 remainder, M-15 Linux/Windows. Grid recorded in test-plan.md.",
+        "ci_ca51c4b": "2026-12-04: head ca51c4b: ubuntu x2 + windows success; macos-latest cancelled after 15 min, annotation: job not acquired by hosted runner (GitHub macOS arm64 capacity). Not a code failure; needs re-run or next push. 5c4de66, 7eea1b8, 4178fef all 4 green.",
+        "qa_decisions": "Owner 2026-12-05: QA-3 b (adjust sprite before merge -> squad-frontend), OQ-1 a (AC-52 reworded in PRD), OQ-2 a (AC-72 note in PRD). Commit + push of the QA suite approved."
       },
       "artifacts": [
         "05-release/runbook.md"
@@ -558,6 +563,48 @@
       "question": "OQ-R5",
       "options": [],
       "answer": "Stay unhosted (Q25)"
+    },
+    {
+      "id": "QA-SUITE",
+      "phase": "release",
+      "question": "Living app-wide QA suite: case IDs, committing browser scripts, timing",
+      "options": [
+        "Area-based IDs",
+        "Keep M-xx"
+      ],
+      "answer": "Owner 2026-12-04: docs/qa/ living suite (README, test-cases.md with area-based IDs + M-xx mapping, runs/ reports + template); headless CDP scripts committed to scripts/qa/ as optional on-demand tool (npm run qa:browser; not in npm test or CI; no deps); lands in PR #1."
+    },
+    {
+      "id": "QA-3",
+      "phase": "release",
+      "question": "Vulnerable Virus reads as a pink cog? (M-10 step 5 / QA-RENDER-01 step 5)",
+      "options": [
+        "Keep",
+        "Adjust before merge",
+        "Follow-up"
+      ],
+      "answer": "Owner 2026-12-05: Adjust before merge (drawVirus in ui/dom/render/sprites.js), then re-check QA-RENDER-01 step 5."
+    },
+    {
+      "id": "QA-OQ-1",
+      "phase": "release",
+      "question": "AC-52: does a key press that repeats the current direction log a GM event?",
+      "options": [
+        "Log changes only",
+        "Log every press"
+      ],
+      "answer": "Owner 2026-12-05: Log changes only; AC-52 reworded to each key press that changes the direction."
+    },
+    {
+      "id": "QA-OQ-2",
+      "phase": "release",
+      "question": "AC-72: rate warning shows for ~5 s after a speed change (5 s window)",
+      "options": [
+        "Accept and document",
+        "Reset on speed change",
+        "Hide for 5 s"
+      ],
+      "answer": "Owner 2026-12-05: Accept and document (AC-72 note; QA-PERF-01 step 3 waits 6 s)."
     }
   ],
   "deps_installed": [
@@ -569,5 +616,5 @@
     "2026-12-04 npm audit fix (orchestrator): cross-spawn 7.0.6 -> 7.1.2 (transitive via eslint; GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, Windows-only). Lockfile only; npm audit 0; verify green; app bundle unchanged."
   ],
   "external": {},
-  "next_action": "Ask owner to commit+push QA-F1 fix; owner reloads dev server page and re-checks M-02 step 7 + M-07 import errors; continue OW-3."
+  "next_action": "Commit (QA suite; OW-3 results + decisions) and push to PR #1. Then dispatch squad-frontend for QA-3 drawVirus adjustment; verify; ask owner to commit+push it."
 }

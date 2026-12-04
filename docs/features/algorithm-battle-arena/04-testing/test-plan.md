@@ -201,6 +201,10 @@ From `docs/features/algorithm-battle-arena/04-testing/code-review-findings.md`:
 
 ## Manual QA checklist (OW-3)
 
+> **The maintained list now lives in [`docs/qa/`](../../../qa/README.md).** The cases below were carried over to
+> [`docs/qa/test-cases.md`](../../../qa/test-cases.md) with area-based IDs (a table maps each M-xx to its new ID), and
+> runs are recorded in `docs/qa/runs/`. This section stays as the record of the first release QA (PR #1).
+
 Written so a reviewer can follow it without asking the author anything. **Every step is pending owner QA** in every
 browser and at both viewports (AC-91 b).
 
@@ -326,8 +330,10 @@ browser and at both viewports (AC-91 b).
    within a quarter of a second it shows **Resume** and the state is Paused.
 2. While Paused, wait 5 s. **Expected:** the tick does not move.
 3. Click **Step** three times. **Expected:** the tick goes up by exactly 1 each time and the state stays Paused.
-4. Set Settings to a decision timeout of 1,000 ms (in Ready or Ended), load `test/fixtures/agents/loop-decide.js`
-   as the Runner, Start, then Pause, then Step. **Expected:** while the step resolves (about a second), Step is
+4. Settings can only be changed in Ready or Ended. If a game is running or paused, **Stop** it first (confirm the
+   dialog). Then set Settings to a decision timeout of 1,000 ms, load `test/fixtures/agents/loop-decide.js` as the
+   Runner, and start a game: **Start** from Ready, or **Restart** from Ended, where Start is unavailable. Then Pause,
+   then Step. **Expected:** while the step resolves (about a second), Step is
    unavailable with the reason "A step is still resolving".
 5. Resume. Click **Stop**. **Expected:** a confirmation `<dialog>` opens.
 6. With the dialog open, watch Game Status for 5 s. **Expected:** the tick keeps advancing under the dialog (AC-89).
@@ -371,9 +377,14 @@ browser and at both viewports (AC-91 b).
 12. Pause. Draw Wall on the cell the Runner stands on. **Expected:** it applies at once. The Runner moves to the
     nearest free cell, and a Game `displaced` row is logged. Undo: the cell reverts, and the Runner is **not** moved
     back.
-13. **Toast after idle (review finding #3):** leave the tab open and idle (in front, Paused) for 60 s. Then make a
-    rejected edit (Wall onto a spawn). **Expected:** the message stays visible for about 4 s, and the outline and
-    cross for about 3 s. **Fail** if they vanish on the next frame.
+13. **Rejected edit after idle:** start a game and Pause it. Leave the tab in front and untouched for 60 s. Then,
+    with the **Wall** tool in **Draw** mode, click the Runner's or the Virus's spawn cell. **Expected:**
+    - Map Editing Tools shows the rejection message right under its action buttons, and it stays visible (QA-F1).
+    - The maze shows a steady red outline with a cross on that cell for about 3 s, then clears. Nothing blinks.
+    - **Fail** if the outline and cross never appear or vanish at once.
+
+    *(Review finding #3, the maze message timer, cannot easily be reached by hand: a rejected edit is reported in
+    Map Editing Tools, not in the maze message area. The fix is covered by `test/ui/shell.test.js`.)*
 14. Stop the game. **Expected:** editing tools are unavailable in Ended, with a reason.
 
 ### M-07 — Library, import and export (AC-41, AC-42, AC-47, AC-70)
@@ -665,29 +676,33 @@ Write in each cell `pass`, `fail (step N: …)` or `n/a (reason)`. N is the late
 before. Record the exact versions in the first row. Every cell starts as **pending owner QA**. The `P` rows are the
 re-runs on `npm run build && npm run preview`.
 
+`(auto)`: run by the headless browser suite (`scripts/qa/`, see `docs/qa/`), and every step passed. `(auto*)`:
+every step that can be automated passed, and the steps that need a human eye are still open. They are listed in
+the run report [`docs/qa/runs/2026-12-04-pr1-ow3.md`](../../../qa/runs/2026-12-04-pr1-ow3.md).
+
 #### Inner viewport 1280×720
 
 | Check | Chrome N | Chrome N−1 | Firefox N | Firefox N−1 | Safari N | Safari N−1 | Edge N | Edge N−1 |
 |---|---|---|---|---|---|---|---|---|
-| Version tested | | | | | | | | |
-| M-01 first load, bfcache | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-02 loading algorithms | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-03 Players and Game Status | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-04 layout | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-05 lifecycle and dialogs | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-06 map editing, toast | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-07 library, import, export | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-08 settings and seed | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-09 fixture pass (dev) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-09P fixture pass (preview) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-10 rendering | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-10 step 5 vulnerable Virus (`reads well` / `pink cog`) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-11 teleport, freeze, manual | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-12 hostile, network, CSP (dev) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-12P hostile, network, CSP (preview) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-13 tick rate, long tasks (dev) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-13P tick rate, long tasks (preview) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-14 Event Log, keyboard, a11y | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
+| Version tested | 158.0.8127.108 (owner, incognito: M-01 to M-06; automated, headless: M-07 onward) |  |  |  |  |  | 158.0.4370.61 (automated, headless) |  |
+| M-01 first load, bfcache | pass (owner) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto) | pending owner QA |
+| M-02 loading algorithms | pass (owner) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto; step 1a too quick to observe) | pending owner QA |
+| M-03 Players and Game Status | pass (owner) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto) | pending owner QA |
+| M-04 layout | pass (owner) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
+| M-05 lifecycle and dialogs | pass (owner) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto) | pending owner QA |
+| M-06 map editing, toast | pass (owner) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
+| M-07 library, import, export | pass (auto; step 11 not driven) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto; step 11 not driven) | pending owner QA |
+| M-08 settings and seed | pass (auto) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto) | pending owner QA |
+| M-09 fixture pass (dev) | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
+| M-09P fixture pass (preview) | pass (auto) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto) | pending owner QA |
+| M-10 rendering | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
+| M-10 step 5 vulnerable Virus (`reads well` / `pink cog`) | pink cog (owner): adjust, QA-3 b | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pink cog (owner): adjust, QA-3 b | pending owner QA |
+| M-11 teleport, freeze, manual | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
+| M-12 hostile, network, CSP (dev) | pass (auto) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto) | pending owner QA |
+| M-12P hostile, network, CSP (preview) | pass (auto) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto) | pending owner QA |
+| M-13 tick rate, long tasks (dev) | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
+| M-13P tick rate, long tasks (preview) | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
+| M-14 Event Log, keyboard, a11y | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
 | M-17 spike re-run (R-10) | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA | pass | pending owner QA |
 
 #### Inner viewport 1280×600
@@ -697,24 +712,24 @@ short re-confirmation at this size is enough (record `pass` or `fail`).
 
 | Check | Chrome N | Chrome N−1 | Firefox N | Firefox N−1 | Safari N | Safari N−1 | Edge N | Edge N−1 |
 |---|---|---|---|---|---|---|---|---|
-| Version tested | | | | | | | | |
+| Version tested | 158.0.8127.108 (automated, headless) | | | | | | 158.0.4370.61 (automated, headless) | |
 | M-01 first load, bfcache | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
 | M-02 loading algorithms | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
 | M-03 Players and Game Status | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-04 layout | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
+| M-04 layout | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
 | M-05 lifecycle and dialogs | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-06 map editing, toast | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-07 library, import, export | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
+| M-06 map editing, toast | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
+| M-07 library, import, export | pass (auto; step 11 not driven) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto; step 11 not driven) | pending owner QA |
 | M-08 settings and seed | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
 | M-09 fixture pass (dev) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
 | M-09P fixture pass (preview) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-10 rendering (incl. 31×31 fit) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-11 teleport, freeze, manual | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
+| M-10 rendering (incl. 31×31 fit) | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
+| M-11 teleport, freeze, manual | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
 | M-12 hostile, network, CSP (dev) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
 | M-12P hostile, network, CSP (preview) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
 | M-13 tick rate, long tasks (dev) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
 | M-13P tick rate, long tasks (preview) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
-| M-14 Event Log, keyboard, a11y | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA |
+| M-14 Event Log, keyboard, a11y | pass (auto*) | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pending owner QA | pass (auto*) | pending owner QA |
 
 #### Not per browser
 
@@ -722,19 +737,20 @@ short re-confirmation at this size is enough (record `pass` or `fail`).
 |---|---|---|
 | M-15 clean checkout (Linux) | Linux, Node 22.13 or later | pending owner QA |
 | M-15 clean checkout (Windows) | Windows, Node 22.13 or later | pending owner QA |
-| M-16 step 1 green PR head, 4 legs | GitHub Actions | pending owner QA |
-| M-16 step 2 red test branch | GitHub Actions | pending owner QA |
-| M-16 step 3 red naming branch | GitHub Actions | pending owner QA |
-| M-16 step 4 done gate (AC-91 a, c) | GitHub PR | pending owner QA |
+| M-15 clean checkout (macOS, automated) | macOS, Node 26, fresh clone at `ca51c4b` | pass (auto*): `npm ci`, `npm run build`, `npm test` (69 files, 1459 tests), lint 0, and the `file://` notice. `npm start` from the clone was not run (5173 was in use). |
+| M-16 step 1 green PR head, 4 legs | GitHub Actions | pass: PR #1, all 4 legs green on `5c4de66`, `7eea1b8` and `4178fef`. On `ca51c4b` the macOS leg was never picked up by a GitHub runner (capacity), so it shows cancelled: re-run it or push again. |
+| M-16 step 2 red test branch | GitHub Actions | pass: PR #2 (run 47335668190), 4 legs red at `npm test`, merge blocked, closed |
+| M-16 step 3 red naming branch | GitHub Actions | pass: PR #3 (run 47337325669), 4 legs red at `check:naming` only, merge blocked, closed |
+| M-16 step 4 done gate (AC-91 a, c) | GitHub PR | pending owner (PR #1 checklists, at merge) |
 
 ## Known gaps and flakes
 
 | Not covered | Why | Risk if it breaks |
 |---|---|---|
-| **Flake: `test/sandbox/fixtures.test.js` › `console-flood`** fails under CPU load with `AssertionError: expected [ 'timeout' ] to deeply equal []` at `test/sandbox/fixtures.test.js:103`. Reproduced in 2 of 2 runs with 8 busy Node processes. It passed in 3 of 3 idle runs. | **Environment, not the feature.** The `vm` executor measures real time, and 10 console lines per decision under heavy load go past the 50 ms timeout. Known; squad-backend is fixing it in `test/support/**` and `test/sandbox/**`. | A red CI leg on a busy GitHub runner (2 to 4 vCPU) that blocks a merge for no product reason. |
+| **Flake: `test/sandbox/fixtures.test.js` › `console-flood`** fails under CPU load with `AssertionError: expected [ 'timeout' ] to deeply equal []` at `test/sandbox/fixtures.test.js:103`. Reproduced in 2 of 2 runs with 8 busy Node processes. It passed in 3 of 3 idle runs. | **Environment, not the feature.** The `vm` executor measures real time, and 10 console lines per decision under heavy load go past the 50 ms timeout. **Fixed (QA-1 a):** the `vm` executor now gives the sandbox a virtual clock (`test/support/vm-executor.js`), so the fixture no longer depends on load. 5 of 5 runs were green under CPU load. | None now. |
 | One unidentified test failure in the first full run on 2026-11-29 (2 failed; the second test's name was not captured). It did not reproduce in 7 later runs. | It ran while the backend was editing test files in parallel. | Low. If it recurs, capture the test name with `npx vitest run 2>&1 \| grep FAIL`. |
-| CI has never run on GitHub | Nothing has been pushed yet (SH-9). The workflow is verified statically only (`test/qa/ci-workflow.test.js`). | A platform-specific failure on windows-latest or macos-latest, a setup-node problem, or a cache key issue shows up only at the first push. M-16 step 1 catches it. |
-| Real Worker termination latency and CPU release | No browser automation (Q12) | An infinite-loop agent keeps burning CPU in one browser. M-09 step 5 and M-17 S9 catch it. |
+| ~~CI has never run on GitHub~~ | **Resolved.** CI has run on PR #1 since 2026-12-04. The first run caught a Windows-only path bug (fixed in `5c4de66`). | — |
+| Real Worker termination latency and CPU release | No browser automation in CI (Q12). The optional suite in `scripts/qa/` measures it only partly. | An infinite-loop agent keeps burning CPU in one browser. M-09 step 5 and M-17 S9 catch it. |
 | Per-browser CSP enforcement in Workers and lockdown completeness | Same | A fixture reaches the network in one browser. Documented as a gap (AC-25). M-12 and M-17. |
 | `sandbox_unavailable` in a real browser | It can't be provoked in a supported browser by hand. Covered by `test/sandbox/worker-executor.test.js` and `test/runtime/agent-host.fallbacks.test.js` only. | An adapter regression would show only on an unusual browser. Low. |
 | Visual quality, contrast and screen-reader wording | No browser automation | Accessibility regressions. M-10 and M-14 only. |
@@ -748,8 +764,8 @@ short re-confirmation at this size is enough (record `pass` or `fail`).
 
 | # | Question | Options | Answer |
 |---|---|---|---|
-| QA-1 | The `console-flood` flake can turn a CI leg red on a busy runner. What is an acceptable fix? | (a) The backend's in-flight fix makes the fixture's timing independent of load (recommended). (b) Raise the decision timeout for that one test case. (c) Vitest's `retry` for that file, which adds no dependency but can hide real regressions. | |
+| QA-1 | The `console-flood` flake can turn a CI leg red on a busy runner. What is an acceptable fix? | (a) The backend's in-flight fix makes the fixture's timing independent of load (recommended). (b) Raise the decision timeout for that one test case. (c) Vitest's `retry` for that file, which adds no dependency but can hide real regressions. | (a) Done: the virtual sandbox clock (see Known gaps). |
 | QA-2 | After a game in which an agent was "Disabled — timeouts", the Players panel shows "OK" again once the game is Ended. This matches api-contract §E.5 (Ended shows only loading, error, sandbox_unavailable, ok or random), and the Event Log keeps the `fallback: disabled` row. Is that the intended student experience? | (a) Keep it as contracted. (b) Keep the last in-game status visible in Ended (a §E.5 contract change). | |
-| QA-3 | The vulnerable Virus may read as a "pink cog" (M-10 step 5). | (a) Keep the sprite. (b) Adjust `drawVirus` in `ui/dom/render/sprites.js` before release (isolated change). (c) Carry it over as a cosmetic follow-up. | Owner, during OW-3 |
-| QA-4 | The README "Status" line names the feature branch, so it goes stale after merge. | (a) Update it at release. (b) Leave it until the next run. | |
-| QA-5 | For the CI floor leg, `actions/setup-node` gets both `node-version` and `node-version-file`. It uses `node-version` and logs a warning annotation on that leg. Is that acceptable? | (a) Accept the annotation. (b) Set `node-version-file` only on the `.nvmrc` legs (a workflow change by the orchestrator). | |
+| QA-3 | The vulnerable Virus may read as a "pink cog" (M-10 step 5). | (a) Keep the sprite. (b) Adjust `drawVirus` in `ui/dom/render/sprites.js` before release (isolated change). (c) Carry it over as a cosmetic follow-up. | (b) Owner 2026-12-05: pink cog, adjust before merge. Tracked as QA-3 in `docs/qa/test-cases.md`. |
+| QA-4 | The README "Status" line names the feature branch, so it goes stale after merge. | (a) Update it at release. (b) Leave it until the next run. | (a) Done: the status line no longer names the branch. |
+| QA-5 | For the CI floor leg, `actions/setup-node` gets both `node-version` and `node-version-file`. It uses `node-version` and logs a warning annotation on that leg. Is that acceptable? | (a) Accept the annotation. (b) Set `node-version-file` only on the `.nvmrc` legs (a workflow change by the orchestrator). | (b) Done: one `setup-node` step per input in `.github/workflows/ci.yml`. |
