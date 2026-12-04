@@ -3,7 +3,7 @@
   "slug": "algorithm-battle-arena",
   "title": "MazeMind Arena — Algorithm Battle Arena (GM Control Center slice)",
   "created_at": "2026-11-21T00:00:00Z",
-  "updated_at": "2026-12-04T13:10:37.079Z",
+  "updated_at": "2026-12-04T14:02:45.273Z",
   "repo_root": ".",
   "mode": "full",
   "git": {
@@ -202,7 +202,11 @@
         "ow2_ruleset": "2026-12-04 verified via public API: rules on main = deletion, non_fast_forward, pull_request (0 approvals; merge methods merge/squash/rebase), required_status_checks [4 verify checks], strict false. First attempt was not enforcing (PR #2 'unstable'); fixed by owner. Bypass list not visible via public API.",
         "ow4": "DONE 2026-12-04: red-test PR #2 (run 47335668190) all 4 checks red at npm test, merge blocked, closed; red-naming PR #3 (run 47337325669) all 4 red at check:naming only, merge blocked, closed. Evidence comment posted on PR #1: https://github.com/nosaa19/mazemind-arena/pull/1#issuecomment-7411990082",
         "ow3_m17": "DONE 2026-12-04 (latest versions): spike v2, harness d3404a8084a5 in Chrome 157, Edge 158, Firefox 160, Safari 26.5. S8 PASS everywhere (native crypto not reachable: SB-2 confirmed). S6 no gaps. Firefox S10 FAIL = F-S10. CHECK rows (FF S1, Safari S1-S3) carried over from OW-1 console confirmation (same versions). N-1 columns pending. Recorded in test-plan M-17 table.",
-        "be26": "DONE 2026-12-04 (squad-backend, orchestrator verified): spike/sandbox/v2/ 4 JSON byte-identical to owner files; RESULTS.md v2 section (+68 lines, insert-only); docs/algorithm-api.md SB-2 crypto row removed, opening sentence notes the re-run; no API_VERSION bump; lint 0, 1457 tests, naming pass. Ownership: inside spike/** and docs/algorithm-api.md only."
+        "be26": "DONE 2026-12-04 (squad-backend, orchestrator verified): spike/sandbox/v2/ 4 JSON byte-identical to owner files; RESULTS.md v2 section (+68 lines, insert-only); docs/algorithm-api.md SB-2 crypto row removed, opening sentence notes the re-run; no API_VERSION bump; lint 0, 1457 tests, naming pass. Ownership: inside spike/** and docs/algorithm-api.md only.",
+        "qa_findings": [
+          "QA-F1 (M-02 step 7, Chrome, 2026-12-04): oversized big.js shows no visible message. Orchestrator repro (headless Chrome 1280x720): rejection works and message is written, but players status line renders at y=704-736, outside left column visible area (46-558), 428px below Load button. Same append-last pattern in map-tools, map-preview, gm-controls. Dispatched to squad-frontend.",
+          "QA-F1 FIXED (squad-frontend, orchestrator verified 2026-12-04): status lines moved under their triggering controls in players, map-tools, map-preview, gm-controls; statusRegion scrolls non-empty messages into view (block nearest, no focus change); shell.test guard. Orchestrator re-measure: players message at y=337-370, 62px below Load button, visible at 1280x720 and 1280x600 (hit-test p.status-line). verify green (1459 tests). Owner to re-check M-02 step 7, M-07 import errors, M-05/M-11 refusals, M-14 focus."
+        ]
       },
       "artifacts": [
         "05-release/runbook.md"
@@ -565,5 +569,5 @@
     "2026-12-04 npm audit fix (orchestrator): cross-spawn 7.0.6 -> 7.1.2 (transitive via eslint; GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, Windows-only). Lockfile only; npm audit 0; verify green; app bundle unchanged."
   ],
   "external": {},
-  "next_action": "Ask owner to commit + push BE-26 (with test-plan M-17 results and state.json). Then PR #1: tick AC-25. Owner continues OW-3 M-01..M-14 (+P rows); then merge PR #1 with a merge commit."
+  "next_action": "Ask owner to commit+push QA-F1 fix; owner reloads dev server page and re-checks M-02 step 7 + M-07 import errors; continue OW-3."
 }

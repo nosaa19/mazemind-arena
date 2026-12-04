@@ -53,7 +53,8 @@ export function mountPlayers(container, ctx) {
   const tail = el('tbody');
   table.append(head, main, breakdownBody, tail);
   const pickerBlock = el('div', { class: 'pickers', attrs: { role: 'group', 'aria-label': 'Choose the algorithms' } });
-  body.append(pickerBlock, table, status.el);
+  // The status line sits right under the pickers that cause its messages, above the long table (QA M-02).
+  body.append(pickerBlock, status.el, table);
 
   /** A row with a header cell and one cell per role; returns { row, header, cells }. */
   function row(parent, label, className = '') {

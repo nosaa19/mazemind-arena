@@ -160,8 +160,8 @@ export function mountMapPreview(container, ctx) {
     list,
     preview,
     el('div', { class: 'button-row button-row-3' }, [loadButton.el, duplicateButton.el, deleteButton.el]),
-    reasons.el,
     status.el,
+    reasons.el,
   );
 
   function refreshList(view) {

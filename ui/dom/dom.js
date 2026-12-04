@@ -160,13 +160,18 @@ export function reasonLine() {
   };
 }
 
-/** A polite status region (AC-35: one message per rejection). */
+/**
+ * A polite status region (AC-35: one message per rejection). Panels place it right under the controls that
+ * trigger it. A non-empty message is also scrolled into view inside its scrolling column ({block: 'nearest'}
+ * moves nothing when it is already visible), so a sighted user always sees the reaction. Focus never moves.
+ */
 export function statusRegion(className = 'status-line') {
   const node = el('p', { class: className, attrs: { role: 'status', 'aria-live': 'polite' } });
   return {
     el: node,
     show(text) {
       setText(node, text ?? '');
+      if (node.textContent !== '' && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     },
     clear() {
       setText(node, '');

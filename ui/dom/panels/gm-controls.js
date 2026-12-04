@@ -154,7 +154,9 @@ export function mountGmControls(container, ctx) {
     settingsNote,
   ]);
 
-  body.append(lifecycleGroup, speedGroup, agentGroup, extrasGroup, status.el);
+  // The status line sits right under the lifecycle buttons, at the top of the column where it is always in view;
+  // agent messages (teleport, steering) appear just above the agent controls.
+  body.append(lifecycleGroup, status.el, speedGroup, agentGroup, extrasGroup);
 
   // Rejected teleports and steering get one polite message (AC-50).
   ctx.onEvents((events) => {

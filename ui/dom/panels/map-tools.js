@@ -245,7 +245,8 @@ export function mountMapTools(container, ctx) {
     list,
   ]);
 
-  body.append(working, pointerRow, toolsGroup, modesGroup, actionsGroup, validationGroup, status.el);
+  // The status line sits right under the map actions (New, Save, Import, Export, Undo), above the validation list.
+  body.append(working, pointerRow, toolsGroup, modesGroup, actionsGroup, status.el, validationGroup);
 
   // One polite message per rejection (AC-35); the cells are kept for the maze outline (FE-13).
   ctx.onEvents((events) => {

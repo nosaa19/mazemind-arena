@@ -116,6 +116,34 @@ describe('FE-16: no other origins (AC-58; decision F-7)', () => {
   });
 });
 
+describe('panel status messages stay in view (QA M-02 step 7)', () => {
+  /** The arguments of a panel's `body.append(...)` call, in order. */
+  function appendArgs(file) {
+    const match = code(file).match(/body\.append\(([\s\S]*?)\);/);
+    expect(match, file).not.toBeNull();
+    return match[1].split(',').map((a) => a.trim()).filter((a) => a !== '');
+  }
+
+  it('no panel appends its status line last, below its large groups', () => {
+    for (const file of ['players', 'map-tools', 'map-preview', 'gm-controls'].map((n) => `ui/dom/panels/${n}.js`)) {
+      const args = appendArgs(file);
+      expect(args, file).toContain('status.el');
+      expect(args[args.length - 1], file).not.toBe('status.el');
+    }
+    expect(appendArgs('ui/dom/panels/players.js').slice(0, 2)).toEqual(['pickerBlock', 'status.el']);
+    const tools = appendArgs('ui/dom/panels/map-tools.js');
+    expect(tools.indexOf('status.el')).toBe(tools.indexOf('actionsGroup') + 1);
+  });
+
+  it('a non-empty message scrolls its region into view without moving focus', () => {
+    const region = code('ui/dom/dom.js').match(/export function statusRegion[\s\S]*?\n\}/)[0];
+    expect(region).toMatch(/scrollIntoView\(\{ block: 'nearest'/);
+    expect(region).toMatch(/textContent !== ''/);
+    expect(region).not.toMatch(/\.focus\(/);
+    expect(region).toMatch(/role: 'status', 'aria-live': 'polite'/);
+  });
+});
+
 describe('page lifecycle (Phase 4 review)', () => {
   it('disposes the session only on a real unload, never when the page enters the back/forward cache', () => {
     const main = code('ui/dom/main.js');
