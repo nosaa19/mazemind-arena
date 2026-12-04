@@ -156,7 +156,14 @@ async function boot() {
     onEvents: (events) => ctx.dispatchEvents(events),
   });
   installShortcuts(ctx);
-  globalThis.addEventListener('pagehide', () => session.dispose());
+  // Dispose only when the page is really going away. A page entering the back/forward cache (persisted) is
+  // frozen, not unloaded: its session must survive, and on restore it only needs a repaint.
+  globalThis.addEventListener('pagehide', (event) => {
+    if (!event.persisted) session.dispose();
+  });
+  globalThis.addEventListener('pageshow', (event) => {
+    if (event.persisted) loop.markDirty();
+  });
   document.getElementById('app')?.removeAttribute('aria-busy');
   loop.markDirty();
   return ctx;

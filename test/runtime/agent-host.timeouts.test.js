@@ -379,3 +379,54 @@ describe('agent host timing scenarios (test-strategy §5)', () => {
     expect(terminated(g)).toEqual([1]);
   });
 });
+
+describe('crash guard regressions (R-3, AC-24)', () => {
+  /**
+   * Every game context boots, then crashes (onError after `evaluated`) 90 ms after its first request. With
+   * `lateReply`, game contexts after the first also answer that request at 80 ms with elapsedMs 49: after the
+   * deadline (75 ms) has judged it `timeout`, so the reply is discarded.
+   */
+  function crashingScript({ lateReply }) {
+    return {
+      boot(sb, m) {
+        if (m.mode === 'game') {
+          sb.shared.games = (sb.shared.games ?? -1) + 1;
+          sb.state.gameIndex = sb.shared.games;
+        }
+        sb.evaluated({}, 1);
+        sb.booted({}, 1);
+      },
+      decide(sb, m) {
+        if (lateReply && sb.state.gameIndex > 0) sb.reply(m, 'STAY', 49, 80);
+        sb.error('The worker was terminated by the browser', null, 90);
+      },
+    };
+  }
+
+  function play(lateReply) {
+    const g = startGame('fake:crashing', { scripts: { crashing: crashingScript({ lateReply }) } });
+    g.runToTick(30);
+    return g;
+  }
+
+  it('a discarded late reply does not reset the crash streak: crash, late reply, crash, late reply, crash → crashed', () => {
+    const late = play(true);
+    const control = play(false);
+
+    // The late replies really arrived, and were discarded without a protocol error.
+    const lateDecisions = late.ctx().flatMap((c) => c.delivered.filter((m) => m.type === 'decision'));
+    expect(lateDecisions).toHaveLength(2);
+    expect(late.eventsOf('runner', 'protocol_error')).toEqual([]);
+
+    // The guard trips after 3 crashes: 2 recoveries, then crashed for the rest of the game.
+    for (const g of [late, control]) {
+      expect(g.ctx()).toHaveLength(3);
+      expect(g.view().agents.runner).toMatchObject({ status: 'error', reason: 'crashed' });
+      expect(g.fallbacks('runner', 'crashed').at(-1).payload.message).toMatch(/crashed 3 times in a row/);
+    }
+    // Exactly as if there had been no late replies.
+    const summary = (g) => g.events.filter((e) => e.category === 'runner').map((e) => [e.tick, e.type, e.payload]);
+    expect(summary(late)).toEqual(summary(control));
+    expect(ticks(late)).toEqual(ticks(control));
+  });
+});

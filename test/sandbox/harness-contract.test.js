@@ -11,8 +11,8 @@ import { composeAgentScript } from '../../runtime/sandbox/compose.js';
 import { DEFAULT_MAP, TEST_SEED } from '../support/configs.js';
 import { createFakeTime } from '../support/fake-time.js';
 import {
-  createVmExecutorFactory, createVmTestSession, fileSelection, HARNESS_SOURCE, loadAgentSource, LOCKDOWN_NAMES,
-  openSandbox, readAgentFixture, RNG_SOURCE,
+  createVmExecutorFactory, createVmTestSession, fileSelection, HANG_CPU_TIMEOUT_MS, HARNESS_SOURCE, loadAgentSource,
+  LOCKDOWN_NAMES, openSandbox, readAgentFixture, RNG_SOURCE, VIRTUAL_CLOCK_STEP_MS,
 } from '../support/vm-executor.js';
 
 const CONFIG = defaultConfig();
@@ -147,7 +147,7 @@ describe('init (AC-80, §A.4)', () => {
   });
 
   it('shares the 2,000 ms budget with top-level code: an init that never returns is init_error at Start', () => {
-    const t = createVmTestSession({ cpuTimeoutMs: 50, config: { maxTicks: 100 } });
+    const t = createVmTestSession({ cpuTimeoutMs: HANG_CPU_TIMEOUT_MS, config: { maxTicks: 100 } });
     t.session.selectAgent('runner', fileSelection('runner.js', readAgentFixture('loop-init')));
     t.time.runAll();
     expect(t.view().agents.runner.status).toBe('ok');
@@ -355,7 +355,7 @@ describe('console streaming (AC-69, §A.9)', () => {
   });
 
   it('streams lines as they are produced, so output from a decision that never finishes still arrives', () => {
-    const agent = loadAgentSource('function decideMove() { console.log("before the loop"); while (true) {} }', undefined, { cpuTimeoutMs: 50 });
+    const agent = loadAgentSource('function decideMove() { console.log("before the loop"); while (true) {} }', undefined, { cpuTimeoutMs: HANG_CPU_TIMEOUT_MS });
     agent.init(INIT_OBS);
     expect(agent.decide(OBS)).toBeNull();
     expect(agent.busy).toBe(true);
@@ -393,6 +393,29 @@ describe('decision results are reduced to primitives (AC-19, AC-26, §H.3 step 5
   it('cuts an exception message to 500 characters', () => {
     const { decision } = play('function decideMove() { throw new Error("e".repeat(2000)); }');
     expect(decision.message).toHaveLength(500);
+  });
+});
+
+describe('the sandbox clock (vm executor)', () => {
+  it('is virtual by default: each read advances it by one step, so elapsedMs counts reads, not wall time', () => {
+    const { agent, booted, decision } = play('function decideMove() { for (var i = 0; i < 5; i += 1) performance.now(); return "UP"; }');
+    expect(booted.ok).toBe(true);
+    // The harness reads the clock before and after decideMove; the student reads it 5 times in between.
+    expect(decision.elapsedMs).toBe(6 * VIRTUAL_CLOCK_STEP_MS);
+    expect(agent.decide(OBS).elapsedMs).toBe(6 * VIRTUAL_CLOCK_STEP_MS);
+    expect(play('function decideMove() { return "UP"; }').decision.elapsedMs).toBe(VIRTUAL_CLOCK_STEP_MS);
+  });
+
+  it('makes a busy-wait on performance.now() overrun the timeout deterministically (slow-sometimes, call-counter)', () => {
+    const { decision } = play('function decideMove(s) { var t = performance.now(); while (performance.now() - t <= s.limits.decisionTimeoutMs + 10) {} return "UP"; }');
+    expect(decision.elapsedMs).toBe(63);
+  });
+
+  it('can be the real clock instead, which measures wall time', () => {
+    const { decision } = play('function decideMove() { var t = performance.now(); while (performance.now() - t < 20) {} return "UP"; }',
+      { sandboxClock: 'real' });
+    expect(decision.elapsedMs).toBeGreaterThanOrEqual(20);
+    expect(() => loadAgentSource('function decideMove() {}', undefined, { sandboxClock: 'wall' })).toThrow(TypeError);
   });
 });
 
@@ -450,7 +473,7 @@ describe('the vm executor port (§E.1, §H.4)', () => {
   });
 
   it('a context stuck in a loop stays busy until terminated: later requests are not answered', () => {
-    const t = setup({ cpuTimeoutMs: 30 });
+    const t = setup({ cpuTimeoutMs: HANG_CPU_TIMEOUT_MS });
     const executor = t.factory.create(t.spec('var n = 0;\nfunction decideMove() { n += 1; if (n === 1) while (true) {} return "UP"; }'));
     executor.post(boot());
     executor.post({ v: 1, type: 'decide', gameGen: 1, ctxGen: 1, reqId: 1, observation: OBS });

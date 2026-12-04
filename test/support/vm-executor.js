@@ -20,6 +20,14 @@
 // (orchestrator decisions R-1, R-6): executor errors and `booted.line` are mapped with toStudentLine(), and a line
 // past the student's text is clamped to its last line.
 //
+// Time inside the sandbox is VIRTUAL by default: each context's performance.now() starts at 0 and advances exactly
+// 1 ms on every read (VIRTUAL_CLOCK_STEP_MS). The harness measures elapsedMs with that clock, so a decision's
+// measured time counts clock reads, never wall time, and no outcome depends on how busy the machine is. A normal
+// decision measures 1 ms; a fixture that busy-waits on performance.now() (slow-sometimes, call-counter) still
+// overruns the timeout, deterministically. Pass `sandboxClock: "real"` for the host's real performance.now().
+// The one remaining real-time mechanism is the CPU `timeout` that cuts off infinite loops: keep it generous
+// (DEFAULT_CPU_TIMEOUT_MS) and use HANG_CPU_TIMEOUT_MS only in tests that run code which never returns.
+//
 // Known gap: Node reports a rejected promise that nobody handles to the whole process (Vitest fails the run), while
 // the browser harness contains it with its `unhandledrejection` listener. Fixtures therefore handle their own
 // floating promises; the browser behaviour is spike check S11.
@@ -42,8 +50,20 @@ export const HARNESS_SOURCE = readFileSync(new URL('runtime/sandbox/harness.js',
 export const RNG_SOURCE = mulberry32At.toString();
 /** File name the composed script is compiled under; stack frames and syntax errors name it. */
 export const AGENT_FILENAME = 'agent.js';
-/** CPU time one script run may take before the context counts as stuck in an infinite loop. */
-export const DEFAULT_CPU_TIMEOUT_MS = 200;
+/**
+ * Wall time one script run may take before the context counts as stuck in an infinite loop. Generous, so ordinary
+ * code is never cut off on a loaded machine (a cut-off context answers nothing more, like a stuck worker).
+ */
+export const DEFAULT_CPU_TIMEOUT_MS = 2000;
+/**
+ * For tests that deliberately run code that never returns: short enough to keep them quick, long enough that the
+ * ordinary calls made by the same contexts are never cut off under CPU contention.
+ */
+export const HANG_CPU_TIMEOUT_MS = 500;
+/** How far the virtual sandbox clock advances on each performance.now() read. */
+export const VIRTUAL_CLOCK_STEP_MS = 1;
+/** Sandbox clocks: "virtual" (deterministic, the default) or "real" (the host's performance.now). */
+export const SANDBOX_CLOCKS = Object.freeze(['virtual', 'real']);
 /** Fake-time delay between a message being posted and the other side receiving it. */
 export const DEFAULT_LATENCY_MS = 1;
 
@@ -238,6 +258,15 @@ function isCpuTimeout(error) {
 
 const truncate = (text) => (text.length > MESSAGE_MAX ? text.slice(0, MESSAGE_MAX) : text);
 
+/** A per-context clock that starts at 0 and advances VIRTUAL_CLOCK_STEP_MS on every read. */
+function virtualNow() {
+  let t = 0;
+  return () => {
+    t += VIRTUAL_CLOCK_STEP_MS;
+    return t;
+  };
+}
+
 /**
  * One sandbox context, driven synchronously. The building block of both helpers below.
  *
@@ -246,14 +275,17 @@ const truncate = (text) => (text.length > MESSAGE_MAX ? text.slice(0, MESSAGE_MA
  * @param {Record<string, unknown>} [options.globals] extra own properties of the global (outer-realm values)
  * @param {number} [options.cpuTimeoutMs]
  * @param {string} [options.harnessSource] test aid: another harness text (default: the real runtime/sandbox/harness.js)
+ * @param {'virtual' | 'real'} [options.sandboxClock] what performance.now() reads inside the context (default "virtual")
  * @param {(message: object) => void} options.onMessage each sandbox → host message, structured-cloned, `booted.line`
  *   already a student line; called synchronously while the harness runs
  * @param {(error: { message: string, line: number | null }) => void} options.onError like a Worker `error` event
  *   (a syntax error, a throw outside the harness, an uncaught error in a listener); `line` is a student line
  */
 export function openSandbox(text, {
-  globals = undefined, cpuTimeoutMs = DEFAULT_CPU_TIMEOUT_MS, harnessSource = HARNESS_SOURCE, onMessage, onError,
+  globals = undefined, cpuTimeoutMs = DEFAULT_CPU_TIMEOUT_MS, harnessSource = HARNESS_SOURCE, sandboxClock = 'virtual',
+  onMessage, onError,
 }) {
+  if (!SANDBOX_CLOCKS.includes(sandboxClock)) throw new TypeError(`sandboxClock must be one of ${SANDBOX_CLOCKS.join(', ')}`);
   const entry = compileAgent(text, harnessSource);
   const offset = entry.studentLineOffset;
   const lineCount = entry.studentLineCount;
@@ -319,7 +351,7 @@ export function openSandbox(text, {
       if (state === 'closed') return;
       onMessage(mapBootedLine(structuredClone(message), offset, lineCount));
     },
-    now: () => performance.now(),
+    now: sandboxClock === 'real' ? () => performance.now() : virtualNow(),
   };
   control = SETUP_SCRIPT.runInContext(context)(sinks, STAND_INS, DISPATCH_KEY, AGENT_FILENAME);
   if (globals !== undefined && globals !== null) {
@@ -357,9 +389,11 @@ export function openSandbox(text, {
  * @param {number} [options.cpuTimeoutMs] CPU time per script run before a context counts as stuck
  * @param {number} [options.latencyMs] fake-time delay of each delivered message and error
  * @param {Record<string, unknown>} [options.globals] extra globals for every context
+ * @param {'virtual' | 'real'} [options.sandboxClock] performance.now() inside each context (default "virtual")
  */
 export function createVmExecutorFactory({
   scheduler, clock = null, cpuTimeoutMs = DEFAULT_CPU_TIMEOUT_MS, latencyMs = DEFAULT_LATENCY_MS, globals,
+  sandboxClock = 'virtual',
 } = {}) {
   if (scheduler === null || typeof scheduler !== 'object') throw new TypeError('createVmExecutorFactory needs { scheduler }');
   const at = () => (clock === null ? null : clock.now());
@@ -404,6 +438,7 @@ export function createVmExecutorFactory({
       record.sandbox = openSandbox(spec.program.text, {
         globals,
         cpuTimeoutMs,
+        sandboxClock,
         onMessage(message) {
           later(() => {
             record.delivered.push(message);
@@ -440,7 +475,8 @@ export function createVmExecutorFactory({
  *
  * @param {string} text the student's script
  * @param {Record<string, unknown>} [globals] extra globals (see openSandbox)
- * @param {{ seed?: number, role?: 'runner' | 'virus', contextIndex?: number, gameGen?: number, cpuTimeoutMs?: number }} [options]
+ * @param {{ seed?: number, role?: 'runner' | 'virus', contextIndex?: number, gameGen?: number, cpuTimeoutMs?: number,
+ *           sandboxClock?: 'virtual' | 'real' }} [options]
  * @returns {{ ok: false, reason: string, message: string, line: number | null }
  *   | { ok: true, hasInit: boolean, lockdownGaps: string[], rngMismatch: boolean, studentKey: number,
  *       checkMessages: object[], messages: object[], errors: object[], busy: boolean,
@@ -448,7 +484,10 @@ export function createVmExecutorFactory({
  *       evaluate(code: string): unknown, terminate(): void }}
  */
 export function loadAgentSource(text, globals = undefined, options = {}) {
-  const { seed = TEST_SEED, role = 'runner', contextIndex = 0, gameGen = 1, cpuTimeoutMs = DEFAULT_CPU_TIMEOUT_MS } = options;
+  const {
+    seed = TEST_SEED, role = 'runner', contextIndex = 0, gameGen = 1, cpuTimeoutMs = DEFAULT_CPU_TIMEOUT_MS,
+    sandboxClock = 'virtual',
+  } = options;
   let ctxGenCounter = 0;
   const keyFor = (index) => deriveStreamKey(seed, `${role}.student`, index);
 
@@ -457,6 +496,7 @@ export function loadAgentSource(text, globals = undefined, options = {}) {
     ctx.sandbox = openSandbox(text, {
       globals,
       cpuTimeoutMs,
+      sandboxClock,
       onMessage: (m) => ctx.messages.push(m),
       onError: (e) => ctx.errors.push(e),
     });
@@ -560,11 +600,12 @@ export function fileSelection(name, text) {
 
 /**
  * createTestSession() on the vm executor: the real session, fake time, real student code.
- * @param {Parameters<typeof createTestSession>[0] & { cpuTimeoutMs?: number, latencyMs?: number, globals?: object }} [options]
+ * @param {Parameters<typeof createTestSession>[0] & { cpuTimeoutMs?: number, latencyMs?: number, globals?: object,
+ *   sandboxClock?: 'virtual' | 'real' }} [options]
  */
-export function createVmTestSession({ cpuTimeoutMs, latencyMs, globals, ...options } = {}) {
+export function createVmTestSession({ cpuTimeoutMs, latencyMs, globals, sandboxClock, ...options } = {}) {
   return createTestSession({
     ...options,
-    executors: ({ clock, scheduler }) => createVmExecutorFactory({ clock, scheduler, cpuTimeoutMs, latencyMs, globals }),
+    executors: ({ clock, scheduler }) => createVmExecutorFactory({ clock, scheduler, cpuTimeoutMs, latencyMs, globals, sandboxClock }),
   });
 }

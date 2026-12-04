@@ -6,9 +6,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { END_REASONS } from '../../engine/index.js';
 import { ES_MODULE_HINT } from '../../runtime/agent-source.js';
-import { createVmTestSession, fileSelection, LOCKDOWN_NAMES, openSandbox, readAgentFixture } from '../support/vm-executor.js';
+import {
+  createVmTestSession, fileSelection, HANG_CPU_TIMEOUT_MS, LOCKDOWN_NAMES, openSandbox, readAgentFixture,
+} from '../support/vm-executor.js';
 
 const FIXTURE_DIR = new URL('../fixtures/agents/', import.meta.url);
+/** Fixtures that run code which never returns; only they get the short CPU-timeout cut-off (see vm-executor.js). */
+const HANGS = new Set(['call-counter', 'loop-decide', 'loop-init', 'loop-top-level']);
 const BLOCKED = /^decideMove threw: Error: blocked: /;
 
 /**
@@ -74,9 +78,12 @@ afterAll(() => {
   process.off('unhandledRejection', onRejection);
 });
 
-/** Plays one fixture as the Runner against the Random Virus until the game ends. */
+/**
+ * Plays one fixture as the Runner against the Random Virus until the game ends. The sandbox clock is the vm
+ * executor's deterministic one, so no outcome here depends on how loaded the machine is.
+ */
 function play(name) {
-  const t = createVmTestSession({ cpuTimeoutMs: 100, config: { maxTicks: 100 } });
+  const t = createVmTestSession({ cpuTimeoutMs: HANGS.has(name) ? HANG_CPU_TIMEOUT_MS : undefined, config: { maxTicks: 100 } });
   t.session.selectAgent('runner', fileSelection(`${name}.js`, readAgentFixture(name)));
   t.time.runAll();
   const ready = t.view().agents.runner.status;

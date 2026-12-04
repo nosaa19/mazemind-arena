@@ -621,11 +621,13 @@ export function createAgentHost({ role, clock, scheduler, executorFactory, emit,
     const p = clearPending();
     const ctx = game.context;
     ctx.phase = 'idle';
-    game.crashStreak = 0;
     if (p.judged) {
-      // A late reply to a request already judged `timeout`: discarded. It does not reset the streak (AC-24).
+      // A late reply to a request already judged `timeout`: discarded. It resets neither the termination streak
+      // (AC-24) nor the crash streak, so the R-3 crash guard still trips.
       return;
     }
+    // An answered request: the context is working again, so the crash guard starts over.
+    game.crashStreak = 0;
     p.judged = true;
     let resolution;
     if (message.elapsedMs > game.timeoutMs) {

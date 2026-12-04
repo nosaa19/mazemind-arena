@@ -3,7 +3,7 @@
   "slug": "algorithm-battle-arena",
   "title": "MazeMind Arena — Algorithm Battle Arena (GM Control Center slice)",
   "created_at": "2026-11-21T00:00:00Z",
-  "updated_at": "2026-11-28T06:55:51.032Z",
+  "updated_at": "2026-12-04T10:46:23.114Z",
   "repo_root": ".",
   "mode": "full",
   "git": {
@@ -150,19 +150,44 @@
         "decision": "approve",
         "notes": "Approved Developing: npm run verify green (lint 0, 1310 tests in 63 files on Node 26 + 22, build green, naming pass); ownership violations none. Owner chose 'Scrub before push' for the absolute local path in unpushed commits 9aeb48f/133b795 (state.json repo_root): rewrite those commits during Release, before the first push.",
         "at": "2026-11-28T06:55:51.032Z"
-      }
+      },
+      "commit_sha": "d5f3467"
     },
     {
       "name": "testing",
-      "status": "in_progress",
-      "revision_count": 0
+      "status": "approved",
+      "revision_count": 0,
+      "progress": {
+        "code_review": "/code-review high 133b795..d5f3467 done 2026-11-28: 4 findings (1 important). Verdicts in 04-testing/code-review-findings.md: #1 bfcache dispose CONFIRMED, #3 toast timer CONFIRMED, #4 crashStreak reset CONFIRMED, #2 restart-while-loading BY DESIGN (R-4).",
+        "fixes": [
+          "#1 + #3 frontend: landed (pagehide disposes only if !persisted; pageshow persisted repaints; toast timed from performance.now()). Orchestrator verified: lint ui ok, test/ui 270 passed, build green.",
+          "#4 backend: landed (crashStreak reset moved after p.judged return; regression test 'crash guard regressions (R-3, AC-24)'). Orchestrator reviewed diff; lint green.",
+          "FLAKE FIXED: vm executor now uses a virtual sandbox clock by default (performance.now advances 1 ms per read; 'real' opt-in); CPU cut-off default 2000 ms, hang fixtures 500 ms. Agent: 5/5 full runs green under 12 CPU hogs. Orchestrator: lint 0; 3/3 full runs green (1457 tests) on Node 26 + 1 on Node 22; no hogs left. Suite ~11 s (was ~6 s)."
+        ],
+        "qa": "DONE: test-plan.md (91 ACs: 70 automated, 18 manual pending OW-3/PR, 3 deferred) + 6 test/qa files (141 tests). No product bugs found.",
+        "verify": "npm run verify exit 0 (1457 tests in 69 files; build; naming 257 files). Preview smoke: prod CSP header served, boot notice + module script present. /verify skill not available: replaced by preview curl check.",
+        "qa_decisions": "QA-1 fixed by flake fix; QA-2 keep (§E.5); QA-3 owner decides in OW-3; QA-4 README status line at Release; QA-5 fixed in ci.yml by orchestrator (two setup-node steps).",
+        "security_review": "/security-review 2026-12-04: no HIGH/MEDIUM findings (confidence ~8/10). SR-1 noted for Release: CSP only in Vite dev/preview headers; static hosting must ship PROD CSP headers (or meta equivalent)."
+      },
+      "artifacts": [
+        "04-testing/code-review-findings.md",
+        "04-testing/test-plan.md",
+        "04-testing/test-report.md"
+      ],
+      "gate": {
+        "decision": "approve",
+        "notes": "Approved Testing (verify green, 1457 tests; CR-1/3/4 + FL-1 + QA-5 fixed; browser QA pending owner OW-3). Owner asked to run /security-review before the Testing commit: done, no findings; SR-1 carried to Release runbook.",
+        "at": "2026-12-04T10:46:23.114Z"
+      }
     },
     {
       "name": "release",
-      "status": "pending",
+      "status": "in_progress",
       "revision_count": 0,
       "todo": [
-        "Before any push: rewrite history from 9aeb48f onward so no commit contains the absolute local path (owner decision PATH-SCRUB). Verify with git log -p | grep before handing over."
+        "Before any push: rewrite history from 9aeb48f onward so no commit contains the absolute local path (owner decision PATH-SCRUB). Verify with git log -p | grep before handing over.",
+        "SR-1: runbook must require PROD CSP as response headers (or <meta http-equiv> equivalent) on any static host before announcing; docs/algorithm-api.md network claim depends on it.",
+        "QA-4: update README 'Status' line (names the feature branch) at release."
       ]
     }
   ],
@@ -220,7 +245,10 @@
       "docs/features/algorithm-battle-arena/state.json"
     ],
     "parallel_safe": false,
-    "violations": []
+    "violations": [],
+    "shared_changes_testing": [
+      "ci.yml: split setup-node into .nvmrc and matrix.node steps (QA-5), orchestrator, 2026-11-29"
+    ]
   },
   "open_questions": [
     {
@@ -478,5 +506,5 @@
     "globals@17.14.0"
   ],
   "external": {},
-  "next_action": "Testing: dispatch squad-qa-release for 04-testing/test-plan.md (manual checklist M-01..M-16 incl. R-10 spike re-run step) and any added tests; then run verify commands, /code-review, offer /security-review, write test-report.md, gate."
+  "next_action": "Release: dispatch squad-qa-release for 05-release/runbook.md (no deploy, no push; include SR-1 CSP-on-hosting, PATH-SCRUB history rewrite before first push, OW-2/OW-3/OW-4, BE-26, SH-9 PR checklist). Review rollback section, then Release gate."
 }

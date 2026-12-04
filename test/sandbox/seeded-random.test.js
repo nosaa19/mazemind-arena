@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { deriveStreamKey, mulberry32At } from '../../engine/index.js';
 import { TEST_SEED } from '../support/configs.js';
 import { bootMessageOf } from '../support/fake-executor.js';
-import { createVmTestSession, fileSelection, readAgentFixture } from '../support/vm-executor.js';
+import { createVmTestSession, fileSelection, HANG_CPU_TIMEOUT_MS, readAgentFixture } from '../support/vm-executor.js';
 
 const U32 = 4294967296;
 const SEEDED = readAgentFixture('seeded-random');
@@ -60,7 +60,7 @@ describe('seeded randomness (AC-29)', () => {
     // Hangs on its 4th call in every context, so each context is terminated and replaced.
     const hanging = SEEDED.replace('function decideMove(state) {',
       'var calls = 0;\nfunction decideMove(state) {\n  calls += 1;\n  if (calls === 4) { while (true) {} }');
-    const t = session('runner', { text: hanging, cpuTimeoutMs: 50 });
+    const t = session('runner', { text: hanging, cpuTimeoutMs: HANG_CPU_TIMEOUT_MS });
     t.time.runUntil(() => t.eventsOf('runner', 'recovered').length === 2);
     t.runToTick(t.view().game.tick + 1);
     const game = t.factory.contextsFor('runner').slice(1);

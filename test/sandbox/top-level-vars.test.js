@@ -2,12 +2,12 @@
 // Restart and on recovery after a termination. call-counter.js logs every call; call 3 overruns the timeout once
 // and call 6 never returns (the context is terminated at the hard limit and replaced).
 import { describe, expect, it } from 'vitest';
-import { createVmTestSession, fileSelection, readAgentFixture } from '../support/vm-executor.js';
+import { createVmTestSession, fileSelection, HANG_CPU_TIMEOUT_MS, readAgentFixture } from '../support/vm-executor.js';
 
 const texts = (t) => t.eventsOf('runner', 'console').map((e) => e.payload.text);
 
 function startCounter() {
-  const t = createVmTestSession({ cpuTimeoutMs: 100 });
+  const t = createVmTestSession({ cpuTimeoutMs: HANG_CPU_TIMEOUT_MS });
   t.session.selectAgent('runner', fileSelection('call-counter.js', readAgentFixture('call-counter')));
   t.time.runAll();
   expect(t.session.start()).toEqual({ ok: true });
@@ -47,7 +47,7 @@ describe('top-level variables (AC-28)', () => {
   });
 
   it('repeat in every context, and the answers in between keep the agent from being disabled (README)', () => {
-    const t = createVmTestSession({ cpuTimeoutMs: 50, config: { maxTicks: 100 } });
+    const t = createVmTestSession({ cpuTimeoutMs: HANG_CPU_TIMEOUT_MS, config: { maxTicks: 100 } });
     t.session.selectAgent('runner', fileSelection('call-counter.js', readAgentFixture('call-counter')));
     t.time.runAll();
     t.session.start();

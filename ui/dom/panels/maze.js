@@ -93,7 +93,6 @@ export function mountMaze(container, ctx) {
   let rejectionSeq = null;
   let rejectionUntil = 0;
   let liveToggle = false;
-  let frameNow = 0;
   /** Log events since the last snapshot: capture, teleport and displacement snap instead of tweening. */
   const events = [];
   ctx.onEvents((batch) => events.push(...batch));
@@ -107,7 +106,9 @@ export function mountMaze(container, ctx) {
   function showToast(text) {
     setText(toast, text);
     setHidden(toast, false);
-    toastUntil = frameNow + TOAST_MS;
+    // Timed from now on the requestAnimationFrame clock (performance.now), not from the last frame, which may
+    // be long ago after an idle stretch.
+    toastUntil = performance.now() + TOAST_MS;
     ctx.markDirty();
   }
 
@@ -248,7 +249,6 @@ export function mountMaze(container, ctx) {
   return {
     /** @param {{ view: import('../../../engine/contract/types.js').SessionView, now: number }} frame */
     update({ view, now }) {
-      frameNow = now;
       snapshot = createRenderSnapshot(view, snapshot, events.splice(0));
       cursor = clampCursor(cursor, snapshot);
       const pointer = ctx.ui.pointer;

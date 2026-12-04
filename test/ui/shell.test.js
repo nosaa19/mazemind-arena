@@ -116,6 +116,21 @@ describe('FE-16: no other origins (AC-58; decision F-7)', () => {
   });
 });
 
+describe('page lifecycle (Phase 4 review)', () => {
+  it('disposes the session only on a real unload, never when the page enters the back/forward cache', () => {
+    const main = code('ui/dom/main.js');
+    expect(main).toMatch(/addEventListener\('pagehide',\s*\(event\)\s*=>\s*\{\s*if\s*\(!event\.persisted\)\s*session\.dispose\(\);/);
+    expect(main).not.toMatch(/addEventListener\('pagehide',\s*\(\)\s*=>\s*session\.dispose\(\)/);
+    expect(main).toMatch(/addEventListener\('pageshow',\s*\(event\)\s*=>\s*\{\s*if\s*\(event\.persisted\)\s*loop\.markDirty\(\);/);
+  });
+
+  it('times the maze toast from when it is shown, not from the last frame', () => {
+    const maze = code('ui/dom/panels/maze.js');
+    expect(maze).toMatch(/toastUntil = performance\.now\(\) \+ TOAST_MS;/);
+    expect(maze).not.toMatch(/frameNow/);
+  });
+});
+
 describe('FE-13 … FE-15 wiring', () => {
   it('main.js mounts the real Maze and Event Log and wires the docs dialog to the header link', () => {
     const main = code('ui/dom/main.js');
