@@ -83,3 +83,18 @@ The PR #7 review found that error responses went out without the security header
 whole header block), that a missing asset's 404 was marked `immutable`, and that the access log kept full IP
 addresses and request headers. `ops/caddy/mazemind.caddy` fixes all three; the results after installing it on the
 server are recorded below.
+
+Installed on 2026-12-06 (the owner ran the sudo step; the live site file is identical to `ops/caddy/mazemind.caddy`
+at `e9c85dc`). `curl -sI` afterwards:
+
+| Path | Status | CSP | `nosniff`, `Referrer-Policy` | `Cache-Control` |
+|---|---|---|---|---|
+| `/` | 200 | exact | yes | `no-cache` |
+| `/index.html` | 200 | exact | yes | `no-cache` |
+| `/assets/index-CTGg8XC5.js` | 200 | exact | yes | `public, max-age=31536000, immutable` |
+| `/does-not-exist` | 404 | exact | yes | none |
+| `/assets/does-not-exist.js` | 404 | exact | yes | none (no longer `immutable`) |
+
+The `Server` header is gone from normal responses. 404s still say `server: Caddy`, because Caddy cannot delete a
+header on an error it writes itself; that is harmless. The page itself is unchanged: the live `index.html` is still
+byte-identical to the build of `2c28f26`.
