@@ -12,7 +12,9 @@ feature's Phase 4. How to run these cases, record a run, and add, change or reti
   - **human:** a person must judge it (look, originality, speech, smoothness), even when the driver captures evidence
     such as a screenshot or a measurement;
   - **not driven:** a person must carry the step out by hand; the driver does not do it.
-- **Targets:** *dev* is `npm start` on <http://localhost:5173>; *preview* is `npm run build && npm run preview` on
+- **Targets:** *hosted* is the deployed site, <https://mazemind.naufal-sa.id> (see `docs/deploy.md`); after every deploy,
+  QA-SANDBOX-02 and QA-BOOT-01 run there with `--base-url`.
+- *dev* is `npm start` on <http://localhost:5173>; *preview* is `npm run build && npm run preview` on
   <http://localhost:4173>. A case with both targets is run on each. The run-report rows for preview are suffixed
   "(preview)".
 - **Viewports** are inner viewports. "1280×600 (re-confirm)" means a short re-check is enough there, because the case
@@ -387,3 +389,4 @@ Run whenever `runtime/sandbox/harness.js` changes, and on release. Follow `spike
 | 2026-12-04 | Created from the feature test plan's checklist (M-01 … M-17) at PR #1 head `ca51c4b`, with area-based IDs. Includes the reworded M-05 step 4 and M-06 step 13. Applied the first automated run's notes: QA-LIFECYCLE-01 step 4 (the busy rule after a hard-limit recovery), QA-PERF-01 step 3 (wait 6 s) and step 5 (a 1,000 ms timeout). QA-F1 became an expected result in QA-LOAD-01 step 7 and QA-MAP-01 step 13. |
 | 2026-12-05 | Owner answers: OQ-1 (a), AC-52 reworded; OQ-2 (a), AC-72 documented; QA-3 (b), the vulnerable Virus sprite is adjusted before merge. QA-INTERVENE-01 step 6 states the repeat-key rule. |
 | 2026-12-05 | QA-3: the vulnerable Virus was redesigned (`drawVirus` in `ui/dom/render/sprites.js`, unit tests in `test/ui/sprites.test.js`). QA-RENDER-01 step 4 describes the new look. |
+| 2026-12-05 | Added the *hosted* target (the deployed site) for QA-SANDBOX-02 and QA-BOOT-01. |

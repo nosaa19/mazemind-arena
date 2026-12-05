@@ -8,6 +8,8 @@ steer them by hand, and redraw the maze while the game is running. Every interve
 > **Status:** early development. The first slice is in place: the game engine, the practice sandbox and the Game
 > Master Control Center, running in the browser. Student accounts, tournaments and server-side matches come later.
 
+**Try it online:** <https://mazemind.naufal-sa.id>. Nothing to install: load the example algorithms, or your own `.js` files.
+
 ## Quickstart
 
 Prerequisites: [Node.js](https://nodejs.org/) **22.13 or later** (Node 26 LTS recommended; if you use nvm, run
@@ -36,6 +38,8 @@ Then open <http://localhost:5173>.
 | `npm run preview` | Serve the production build on <http://localhost:4173> |
 | `npm run check:naming` | Project naming check (runs in CI) |
 | `npm run verify` | Lint, test, build and naming check in one go |
+| `npm run qa:browser` | Optional browser QA driver for Chrome and Edge ([`docs/qa/`](docs/qa/README.md)) |
+| `npm run deploy` | Owner tooling: deploy a release to the server ([`docs/deploy.md`](docs/deploy.md)) |
 
 ## Writing an algorithm
 

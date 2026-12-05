@@ -46,6 +46,7 @@
 | Emergency full revert | **Add "Repository admin" to the `main` ruleset bypass list** when setting up the rule (step 4) | A full revert deletes `ci.yml`, so the required checks never report. The bypass lets the owner merge it. Owner decision OQ-R3, 2026-12-04. |
 | How much of OW-3 before merge | **The full M-01 … M-17 grid**, plus BE-26 landed from the M-17 results | AC-91 counts the run as done, and OW-3 is the owner's sign-off. Owner decision OQ-R4, 2026-12-04. |
 | Hosting (SR-1) | **Not in this release.** Section 8 lists what a future host must do. | Without the CSP as response headers, a static host weakens the sandbox and breaks a documented guarantee. |
+| Hosting, after the merge | **Hosted** at <https://mazemind.naufal-sa.id> on 2026-12-05 (owner decision, replacing OQ-R5 (a)). Caddy serves the build of `2c28f26` with the production CSP as a response header. | Section 8's checklist was met first: header verified with curl, QA-SANDBOX-02 and QA-BOOT-01 passed on the hosted URL in Chrome. Deploys and rollbacks: `docs/deploy.md`. |
 
 ## 1. Preconditions
 
@@ -320,6 +321,13 @@ Power pellets ("Classic Plus") are a per-game setting, off by default. They are 
 
 ## 8. SR-1: optional future hosting (not part of this release)
 
+> **Status (2026-12-05): hosted.** After the merge, the owner hosted the release at <https://mazemind.naufal-sa.id>. Checklist below: (1) Caddy
+> sends the PROD CSP as a response header on every response (`ops/caddy/mazemind.caddy`); (2) `curl -sI` on `/`
+> and `/index.html` shows the exact policy; (3) QA-SANDBOX-02 passed on the hosted URL in Chrome 158 (all 14
+> hostile fixtures blocked, no foreign request completed), Firefox, Safari and Edge are open in issue #4; (4) the
+> app is served from the root of its own host name, so no `base` is needed. Run report:
+> `docs/qa/runs/2026-12-05-live-deploy.md`. How to deploy and roll back: `docs/deploy.md`.
+
 **Do not host this release.** Q25 decided there is no hosting this run. This section is the binding checklist for
 whoever adds hosting later. Why it matters: the CSP exists **only** as Vite's dev and preview response headers
 (`vite.config.js`). A plain static host would serve `dist/` **without** it. The page itself would stay safe, but the
@@ -482,4 +490,4 @@ Nobody will learn of a runtime problem except through an Issue, a vulnerability 
 | OQ-R2 | Required approvals on `main` | (a) 0 approvals, status checks only **(recommended for a single maintainer)**; (b) 1 approval, which needs a second maintainer before any merge || **(a) 0 approvals**, owner 2026-12-04 |
 | OQ-R3 | How to merge an emergency full revert past the required checks (the revert deletes `ci.yml`) | (a) Add "Repository admin" to the ruleset bypass list now **(recommended)**; (b) switch the rule off temporarily when needed; (c) only ever fix forward, or revert everything except `ci.yml` || **(a) Admin bypass now**, owner 2026-12-04 |
 | OQ-R4 | Does every OW-3 cell have to be filled in before merge, or only M-17 (which BE-26 depends on)? | (a) The full grid before merge **(recommended: AC-91 counts the run as done, and the owner's sign-off is OW-3)**; (b) M-17 plus BE-26 before merge, the rest within a set number of days after, with failures fixed forward || **(a) Full grid before merge**, owner 2026-12-04 |
-| OQ-R5 | Hosting (SR-1) | (a) Stay unhosted this run, as Q25 decided **(recommended)**; (b) plan a hosting run with a host that supports response headers; (c) GitHub Pages with a build-only meta CSP, after the per-browser Worker check || **(a) Stay unhosted.** This is the existing decision Q25, confirmed by the orchestrator |
+| OQ-R5 | Hosting (SR-1) | (a) Stay unhosted this run, as Q25 decided **(recommended)**; (b) plan a hosting run with a host that supports response headers; (c) GitHub Pages with a build-only meta CSP, after the per-browser Worker check || **(a) Stay unhosted.** This is the existing decision Q25, confirmed by the orchestrator. **Changed after the merge (owner, 2026-12-05):** hosted at <https://mazemind.naufal-sa.id>, with section 8's checklist met first. |
