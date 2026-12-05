@@ -1,0 +1,45 @@
+# SHARED — written by the orchestrator. Spec: docs/features/algorithm-battle-arena/02-planning/test-strategy.md §1 "CI"
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify (${{ matrix.os }}, node ${{ matrix.node || '.nvmrc' }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The pinned development version from .nvmrc, on every OS contributors use.
+          - { os: ubuntu-latest, node: '' }
+          - { os: windows-latest, node: '' }
+          - { os: macos-latest, node: '' }
+          # The lowest supported version (package.json engines.node).
+          - { os: ubuntu-latest, node: '22.13' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # One input per leg: setup-node warns when it is given both node-version and node-version-file.
+      - if: matrix.node == ''
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: matrix.node != ''
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:naming

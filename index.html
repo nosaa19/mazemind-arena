@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="description" content="MazeMind Arena Game Master Control Center: run Runner and Virus algorithms in a maze and control the match live.">
+    <title>MazeMind Arena — Control Center</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/ui/dom/styles/app.css">
+    <script type="module" src="/ui/dom/main.js"></script>
+  </head>
+  <body>
+    <div id="boot-notice" class="boot-notice" role="note">
+      <h1>MazeMind Arena needs to be started with its development server</h1>
+      <p>This page does not work when it is opened straight from a file. In a terminal, in the project folder, run:</p>
+      <pre><code>npm ci
+npm start</code></pre>
+      <p>Then open the address it prints, <code>localhost:5173</code>, in your browser. To try the production build instead, run <code>npm run build</code> and then <code>npm run preview</code>, and open <code>localhost:4173</code>.</p>
+    </div>
+    <div id="app" class="app" aria-busy="true">
+      <header id="app-header"></header>
+      <main id="control-center" class="app-main" tabindex="-1">
+        <div class="column column-left">
+          <section id="panel-game-status"></section>
+          <section id="panel-players"></section>
+          <section id="panel-map-preview"></section>
+        </div>
+        <section id="panel-maze" class="panel-maze"></section>
+        <div class="column column-right">
+          <section id="panel-gm-controls"></section>
+          <section id="panel-map-tools"></section>
+        </div>
+      </main>
+      <section id="panel-event-log" class="panel-event-log"></section>
+    </div>
+  </body>
+</html>
