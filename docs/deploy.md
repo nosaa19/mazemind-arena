@@ -73,13 +73,16 @@ npm run deploy -- --host=<ssh-host> --url=https://mazemind.naufal-sa.id/
 
 1. fetches `origin` and resolves `--ref` (default `origin/main`) to a commit, and stops at once if that release is
    already on the server;
-2. builds it in a temporary git worktree, so uncommitted changes can never be deployed, with `npm ci` and
-   `npm run verify` (lint, tests, build, naming check);
-3. uploads `dist/` into `/srv/mazemind/releases/<commit>` (into a `.partial` folder that is renamed only when the
+2. checks it out in a temporary git worktree, so uncommitted changes can never be deployed, and runs `npm ci`;
+3. with `--url`, compares the live CSP header with **that commit's** `PROD_CSP`, and stops before uploading
+   anything if they differ (see [Changing the CSP](#changing-the-csp));
+4. runs `npm run verify` (lint, tests, build, naming check);
+5. uploads `dist/` into `/srv/mazemind/releases/<commit>` (into a `.partial` folder that is renamed only when the
    upload succeeded);
-4. points `current` at the new release;
-5. with `--url`, checks that the live page is byte-identical to the build and carries exactly the production CSP.
-   If it does not, it prints the rollback command and exits with an error.
+6. points `current` at the new release;
+7. with `--url`, checks that the live page is byte-identical to the build and still carries the commit's CSP.
+   If it does not, or the check cannot run, it prints the rollback command (for the same `--root`) and exits
+   with an error.
 
 | Option | Environment variable | Default |
 |---|---|---|
@@ -91,8 +94,20 @@ npm run deploy -- --host=<ssh-host> --url=https://mazemind.naufal-sa.id/
 | `--list` | — | list the releases on the server and the current one |
 | `--rollback=<release>` | — | point `current` at an existing release |
 
-Deploy only what is merged to `main` with green CI. The script is owner tooling: it is never run by `npm test` or
-CI.
+On/off options take no value: `--dry-run=true` is an error, not a deploy. Deploy only what is merged to `main`
+with green CI. The script is owner tooling: it is never run by `npm test` or CI.
+
+## Changing the CSP
+
+The commit being deployed is the source of truth for the policy, but the server sends whatever its Caddy site file
+says. So when a change touches `PROD_CSP` in `vite.config.js`, it must change `ops/caddy/mazemind.caddy` in the same
+commit (`test/qa/deploy.test.js` fails otherwise), and the deploy refuses to go live until the server has it:
+
+1. Install the new site file on the server and reload Caddy (step 3 and 4 of the one-time setup).
+2. Then deploy as usual. The pre-upload check now passes.
+
+Between the two steps, the old release runs under the new policy, so a change that loosens or tightens the policy
+must work with both.
 
 ## Check the live site
 
@@ -100,11 +115,17 @@ After every deploy, run the hosted QA checks from [`docs/qa/`](qa/README.md) in 
 
 ```bash
 curl -sI https://mazemind.naufal-sa.id/ | grep -i content-security-policy
+curl -sI https://mazemind.naufal-sa.id/does-not-exist | grep -i -E "^HTTP|content-security-policy"
+curl -sI https://mazemind.naufal-sa.id/assets/does-not-exist.js | grep -i -E "^HTTP|cache-control"
 npm run qa:browser -- --browser=chrome --launch --base-url=https://mazemind.naufal-sa.id/ --cases=QA-SANDBOX-02,QA-BOOT-01
 ```
 
-QA-SANDBOX-02 checks the exact CSP header and that all 14 hostile student scripts stay blocked; QA-BOOT-01 plays a
-game from first load. Record the run in `docs/qa/runs/`.
+The 404 must carry the CSP too, and a missing asset must not be cached (no `immutable`). QA-SANDBOX-02 checks the
+exact CSP header and that all 14 hostile student scripts stay blocked; QA-BOOT-01 plays a game from first load.
+Run them in Edge too (`--browser=edge`). Record the run in `docs/qa/runs/`.
+
+The access log (`/var/log/caddy/mazemind-access.log`, 30 days) masks IP addresses and drops request headers, as
+`SECURITY.md` promises. Keep it that way when you change the site file.
 
 ## Roll back
 

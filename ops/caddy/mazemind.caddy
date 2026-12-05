@@ -6,21 +6,45 @@ mazemind.naufal-sa.id {
 	file_server
 	encode zstd gzip
 
+	# No "-" field in this block: a deletion makes Caddy defer the whole block until the response is written, and
+	# a file_server 404 is written without it. Set up front like this, the headers reach error responses too.
 	header {
 		Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self' blob:; connect-src 'none'; style-src 'self'; img-src 'self' data: blob:; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; manifest-src 'none'"
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
-		-Server
 	}
-	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	header -Server
+
+	# Hashed assets are cached for good, but only files that exist: a 404 must never be cached, or a visitor
+	# keeps it after a rollback to the release that has that file.
+	@assets {
+		path /assets/*
+		file
+	}
+	header @assets Cache-Control "public, max-age=31536000, immutable"
 	header / Cache-Control "no-cache"
 	header /index.html Cache-Control "no-cache"
 
+	# Kept 30 days, for debugging only, and without personal data (SECURITY.md): IP addresses are masked (IPv4 to
+	# /16, IPv6 to /32) and request headers (User-Agent, Referer, …) are removed.
 	log {
 		output file /var/log/caddy/mazemind-access.log {
 			roll_keep_for 720h
 		}
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask {
+					ipv4 16
+					ipv6 32
+				}
+				request>client_ip ip_mask {
+					ipv4 16
+					ipv6 32
+				}
+				request>headers delete
+			}
+		}
 	}
 }

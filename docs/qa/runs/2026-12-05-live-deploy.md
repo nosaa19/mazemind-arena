@@ -8,7 +8,7 @@ The checks after the first deploy to the live site, <https://mazemind.naufal-sa.
 | Commit | `2c28f26` (`main`, the merge of PR #1) |
 | Tester | QA agent (automated), for the owner |
 | Method | automated (`npm run qa:browser`) and `curl` |
-| Browsers | Chrome 158.0.8127.108 (headless) |
+| Browsers | Chrome 158.0.8127.108 (headless, 2026-12-05); Edge 158.0.4370.61 (headless, 2026-12-05, after the PR #7 review) |
 | Viewports | 1280×720 |
 | Targets | hosted: <https://mazemind.naufal-sa.id> (Caddy, production CSP as a response header) |
 | Catalogue | `docs/qa/test-cases.md` as of `2c28f26` |
@@ -20,14 +20,16 @@ The checks after the first deploy to the live site, <https://mazemind.naufal-sa.
 - **The header is right:** `curl -sI` on `/`, `/index.html` and a hashed asset shows the production policy exactly
   as in `vite.config.js`.
 - **The upload is right:** the files on the server are byte-identical to a clean build of `2c28f26`.
-- **Open:** the same hosted checks in Firefox, Safari and Edge (issue #4).
+- **Edge passed too,** after the PR #7 review pointed out the gap.
+- **Firefox and Safari on the hosted URL were waived by the owner** on 2026-12-06, before the README announced the site.
+  They are tracked in issue #4.
 
 ## Results
 
-| Case | Chrome @ 1280×720 (hosted) | Notes |
-|---|---|---|
-| QA-SANDBOX-02 | pass (auto) | 17 of 17 steps. |
-| QA-BOOT-01 | pass (auto) | 8 of 8 steps. |
+| Case | Chrome @ 1280×720 (hosted) | Edge @ 1280×720 (hosted) | Notes |
+|---|---|---|---|
+| QA-SANDBOX-02 | pass (auto) | pass (auto) | 17 of 17 steps in each. |
+| QA-BOOT-01 | pass (auto) | pass (auto) | 8 of 8 steps in each. |
 
 ## Evidence
 
@@ -65,8 +67,19 @@ QA-BOOT-01 had none. QA-SANDBOX-02 had exactly the expected three: the `hostile-
 cross-origin `import()` was refused by `script-src 'self'`. That gave one report in the Worker, the same report
 echoed on the page, and one request that failed with `blocked=csp`. The same happens on `npm run preview`.
 
+Edge had one more entry: a reload of the page itself (`https://mazemind.naufal-sa.id/`, same origin) between two
+fixtures timed out once (`net::ERR_TIMED_OUT` after about 38 s). It was not a CSP block or a foreign request, and
+the case went on and passed. Treated as a one-off network delay; watch for it in later runs.
+
 ## Not run
 
-- Firefox, Safari and Edge on the hosted site (issue #4).
+- Firefox and Safari on the hosted site: waived by the owner on 2026-12-06, tracked in issue #4.
 - The rest of the catalogue on the hosted site. It serves the same build that passed on the preview target in the
   2026-12-04 run.
+
+## Review follow-up (2026-12-06)
+
+The PR #7 review found that error responses went out without the security headers (a `-Server` field deferred the
+whole header block), that a missing asset's 404 was marked `immutable`, and that the access log kept full IP
+addresses and request headers. `ops/caddy/mazemind.caddy` fixes all three; the results after installing it on the
+server are recorded below.

@@ -1,24 +1,28 @@
 // Deploys MazeMind Arena to a static host over SSH (see docs/deploy.md). Owner tooling: never run by `npm test`
-// or CI, and no dependencies beyond Node, git, ssh and tar.
+// or CI. It needs Node, git, ssh and tar on your machine, and only ssh and tar on the server.
 //
 // A deploy builds a clean copy of a git ref (a temporary git worktree, so nothing uncommitted can slip in), runs
-// the locked checks (`npm ci`, `npm run verify`), uploads `dist/` into <root>/releases/<commit>, switches
-// <root>/current to it atomically, and, with --url, checks that the live page is byte-identical to the build and
-// carries the production Content-Security-Policy from vite.config.js.
+// the locked checks (`npm ci`, `npm run verify`), uploads `dist/` into <root>/releases/<commit>, and switches
+// <root>/current to it atomically. With --url, the commit's own production Content-Security-Policy (PROD_CSP in its
+// vite.config.js) is the source of truth: the deploy stops *before* uploading if the live site sends a different
+// policy (install the commit's ops/caddy/mazemind.caddy first), and after the switch it checks that the live page
+// is byte-identical to the build.
 //
 //   npm run deploy -- --host=<ssh host> --url=https://<domain>/   [--ref=origin/main] [--root=/srv/mazemind]
 //   npm run deploy -- --host=<ssh host> --list
 //   npm run deploy -- --host=<ssh host> --rollback=<release>
 //   npm run deploy -- --host=<ssh host> --dry-run
 //
-// Every option can also come from the environment: DEPLOY_HOST, DEPLOY_URL, DEPLOY_REF and DEPLOY_ROOT.
+// Every value option can also come from the environment: DEPLOY_HOST, DEPLOY_URL, DEPLOY_REF and DEPLOY_ROOT.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { platform, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const OPTIONS = ['host', 'url', 'ref', 'root', 'list', 'rollback', 'dry-run', 'help'];
+export const DEFAULT_ROOT = '/srv/mazemind';
+const VALUE_OPTIONS = ['host', 'url', 'ref', 'root', 'rollback'];
+const BOOLEAN_OPTIONS = ['list', 'dry-run', 'help'];
 // Every value that reaches a remote shell command is checked against one of these first, so quoting is never an
 // issue: no spaces, quotes, `;`, `$` or `..`.
 const HOST_RE = /^[A-Za-z0-9][A-Za-z0-9._@-]*$/;
@@ -26,24 +30,35 @@ const ROOT_RE = /^\/[A-Za-z0-9._/-]+$/;
 const REF_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const RELEASE_RE = /^[0-9a-f]{7,40}$/;
 
-const USAGE = `Usage: npm run deploy -- --host=<ssh host> [--url=https://<domain>/] [--ref=origin/main] [--root=/srv/mazemind]
+const USAGE = `Usage: npm run deploy -- --host=<ssh host> [--url=https://<domain>/] [--ref=origin/main] [--root=${DEFAULT_ROOT}]
        npm run deploy -- --host=<ssh host> --list | --rollback=<release> | --dry-run
 See docs/deploy.md.`;
 
-/** Reads the options from CLI flags (`--key=value`, or `--flag`) and DEPLOY_* environment variables. */
+/**
+ * Reads the options from CLI flags and DEPLOY_* environment variables. Value options need `--key=value`; on/off
+ * options (`--list`, `--dry-run`, `--help`) take no value, so `--dry-run=true` is an error, never a real deploy.
+ */
 export function parseArgs(argv, env = {}) {
   const flags = {};
   for (const arg of argv) {
     const m = /^--([a-z-]+)(?:=(.*))?$/.exec(arg);
     if (m === null) throw new Error(`unknown argument: ${arg}`);
-    if (!OPTIONS.includes(m[1])) throw new Error(`unknown option: --${m[1]}`);
-    flags[m[1]] = m[2] ?? true;
+    const [, name, value] = m;
+    if (BOOLEAN_OPTIONS.includes(name)) {
+      if (value !== undefined) throw new Error(`--${name} takes no value (write --${name}, not --${name}=${value})`);
+      flags[name] = true;
+    } else if (VALUE_OPTIONS.includes(name)) {
+      if (value === undefined || value === '') throw new Error(`--${name} needs a value: --${name}=…`);
+      flags[name] = value;
+    } else {
+      throw new Error(`unknown option: --${name}`);
+    }
   }
   const opts = {
     host: flags.host ?? env.DEPLOY_HOST ?? null,
     url: flags.url ?? env.DEPLOY_URL ?? null,
     ref: flags.ref ?? env.DEPLOY_REF ?? 'origin/main',
-    root: flags.root ?? env.DEPLOY_ROOT ?? '/srv/mazemind',
+    root: flags.root ?? env.DEPLOY_ROOT ?? DEFAULT_ROOT,
     list: flags.list === true,
     rollback: flags.rollback ?? null,
     dryRun: flags['dry-run'] === true,
@@ -57,7 +72,7 @@ export function parseArgs(argv, env = {}) {
     throw new Error('--root must be an absolute path made of letters, digits, ".", "_", "-" and "/", without ".."');
   }
   if (!REF_RE.test(opts.ref) || opts.ref.includes('..')) throw new Error('--ref must be a branch, tag or commit');
-  if (opts.rollback !== null && (typeof opts.rollback !== 'string' || !RELEASE_RE.test(opts.rollback))) {
+  if (opts.rollback !== null && !RELEASE_RE.test(opts.rollback)) {
     throw new Error('--rollback takes a release name (a commit id) from --list');
   }
   if (opts.url !== null) {
@@ -102,9 +117,16 @@ export function remoteCommands(root) {
   };
 }
 
-/** The production policy, read from vite.config.js (the same one `npm run preview` sends). */
-export async function expectedCsp() {
-  const { default: config } = await import('../vite.config.js');
+/** The command that puts `current` back where it was, for the same host and root; null if there was none. */
+export function rollbackHint(opts, before) {
+  if (!before) return null;
+  const root = opts.root === DEFAULT_ROOT ? '' : ` --root=${opts.root}`;
+  return `npm run deploy -- --host=${opts.host}${root} --rollback=${path.posix.basename(before)}`;
+}
+
+/** The production policy of the checkout in `dir` (PROD_CSP, as `npm run preview` sends it). */
+export async function expectedCsp(dir) {
+  const { default: config } = await import(pathToFileURL(path.join(dir, 'vite.config.js')).href);
   return config.preview.headers['Content-Security-Policy'];
 }
 
@@ -149,17 +171,12 @@ function tarCreate(dir) {
   return ['tar', [...macFlags, '-cf', '-', '-C', dir, '.'], { env: { ...process.env, COPYFILE_DISABLE: '1' } }];
 }
 
-async function checkLive(url, builtIndex) {
-  const csp = await expectedCsp();
+async function fetchLive(url) {
   const res = await fetch(url, { cache: 'no-store', redirect: 'follow' });
-  const body = await res.text();
-  const problems = [];
-  if (res.status !== 200) problems.push(`HTTP ${res.status}`);
-  const got = res.headers.get('content-security-policy');
-  if (got !== csp) problems.push(`Content-Security-Policy is ${got === null ? 'missing' : `"${got}"`}, expected "${csp}"`);
-  if (body !== builtIndex) problems.push('the served index.html differs from the build (stale cache or wrong release?)');
-  return problems;
+  return { status: res.status, csp: res.headers.get('content-security-policy'), body: await res.text() };
 }
+
+const describeCsp = (csp) => (csp === null ? 'no Content-Security-Policy' : `"${csp}"`);
 
 async function deploy(opts, repo) {
   const cmds = remoteCommands(opts.root);
@@ -182,6 +199,18 @@ async function deploy(opts, repo) {
     console.log(`deploy: building a clean copy of ${release}`);
     run('git', ['worktree', 'add', '--quiet', '--detach', work, release], { cwd: repo });
     run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: work });
+
+    // The commit being deployed decides the policy. If the server's Caddy site still sends another one (for
+    // example, the commit changed PROD_CSP), stop before anything goes live under the wrong policy.
+    const csp = await expectedCsp(work);
+    if (opts.url !== null) {
+      const live = await fetchLive(opts.url);
+      if (live.csp !== csp) {
+        throw new Error(`${opts.url} sends ${describeCsp(live.csp)}, but ${release} expects "${csp}". `
+          + 'Install this commit\'s ops/caddy/mazemind.caddy on the server first (docs/deploy.md); nothing was uploaded.');
+      }
+    }
+
     run('npm', ['run', 'verify'], { cwd: work });
     const dist = path.join(work, 'dist');
     const builtIndex = readFileSync(path.join(dist, 'index.html'), 'utf8');
@@ -191,16 +220,25 @@ async function deploy(opts, repo) {
     const now = capture(...ssh(opts.host, cmds.switch(release)));
     console.log(`deploy: current → ${now}`);
 
-    const back = before ? `npm run deploy -- --host=${opts.host} --rollback=${path.posix.basename(before)}` : null;
+    const back = rollbackHint(opts, before);
     if (opts.url !== null) {
-      const problems = await checkLive(opts.url, builtIndex);
+      let problems;
+      try {
+        const live = await fetchLive(opts.url);
+        problems = [];
+        if (live.status !== 200) problems.push(`HTTP ${live.status}`);
+        if (live.csp !== csp) problems.push(`the live site sends ${describeCsp(live.csp)}, expected "${csp}"`);
+        if (live.body !== builtIndex) problems.push('the served index.html differs from the build (stale cache or wrong release?)');
+      } catch (err) {
+        problems = [`could not check ${opts.url}: ${err.message}`];
+      }
       if (problems.length > 0) {
         for (const p of problems) console.error(`deploy: LIVE CHECK FAILED: ${p}`);
-        if (back) console.error(`deploy: to roll back: ${back}`);
+        console.error(back ? `deploy: to roll back: ${back}` : 'deploy: there was no previous release to roll back to');
         process.exitCode = 1;
         return;
       }
-      console.log(`deploy: ${opts.url} serves this build with the production CSP`);
+      console.log(`deploy: ${opts.url} serves this build with its production CSP`);
     }
     console.log('deploy: done. Now run the hosted QA checks (docs/deploy.md, "Check the live site").');
     if (back) console.log(`deploy: to roll back: ${back}`);
