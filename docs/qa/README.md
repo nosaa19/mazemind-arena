@@ -25,6 +25,7 @@ the record of every time they were run.
 |---|---|
 | Before merging a PR that changes UI or behaviour | The cases for the areas the PR touches, plus the smoke set: QA-BOOT-01, QA-LOAD-01, QA-MAP-01 and QA-SANDBOX-02. Chrome and Edge with the driver; Firefox and Safari by hand when the change is browser-sensitive (Workers, CSP, layout, input). |
 | On release | Every active case, in the latest 2 desktop versions of Chrome, Firefox, Safari and Edge, at 1280×720 and 1280×600 (see each case's viewports), plus the preview targets. |
+| After a deploy | QA-SANDBOX-02 and QA-BOOT-01 against the live site: `npm run qa:browser -- --browser=chrome --launch --base-url=https://mazemind.naufal-sa.id/ --cases=QA-SANDBOX-02,QA-BOOT-01`. See [`../deploy.md`](../deploy.md). |
 | After a QA finding is fixed | The case that holds the finding's step, in the browser where it was found. |
 
 ## Running a manual pass

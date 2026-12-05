@@ -15,5 +15,8 @@ We aim to acknowledge reports within a week. This is a volunteer-run educational
   to stop accidents and casual tampering during a practice session on your own machine. Known per-browser gaps are
   documented in [`docs/algorithm-api.md`](docs/algorithm-api.md). Reports of new escapes are still welcome.
 - Official tournaments with server-side execution are not part of this release.
-- The app has no accounts, no server and no stored personal data in this release; maps are saved in your browser's
-  local storage only.
+- The app has no accounts and stores no personal data; maps are saved in your browser's local storage only.
+- The hosted site, <https://mazemind.naufal-sa.id>, is static files only: your algorithms and maps never leave your
+  browser. Its web server keeps an access log for 30 days to debug problems, with IP addresses masked (IPv4 to /16,
+  IPv6 to /32) and request headers such as User-Agent and Referer removed. The configuration is
+  [`ops/caddy/mazemind.caddy`](ops/caddy/mazemind.caddy).
