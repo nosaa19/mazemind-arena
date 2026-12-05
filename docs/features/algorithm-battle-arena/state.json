@@ -3,7 +3,7 @@
   "slug": "algorithm-battle-arena",
   "title": "MazeMind Arena — Algorithm Battle Arena (GM Control Center slice)",
   "created_at": "2026-11-21T00:00:00Z",
-  "updated_at": "2026-12-04T17:21:50.124Z",
+  "updated_at": "2026-12-05T14:07:14.770Z",
   "repo_root": ".",
   "mode": "full",
   "git": {
@@ -212,7 +212,11 @@
         "ow3_auto": "DONE 2026-12-04 (squad-qa-release, orchestrator verified cleanup + key screenshots): headless Chrome 158.0.8127.108 + Edge 158.0.4370.61 over CDP. Edge 1280x720 M-01..M-14 pass; Chrome 1280x720 M-07..M-14 pass; 1280x600 M-04/06/07/10/11/14 pass both; M-09P/M-12P/M-13P pass both (fresh clone at ca51c4b, vite preview 4173); M-15 macOS fresh clone pass (npm ci, build, 1459 tests, lint, file:// notice; npm start not run). No product bug; no uncaught exceptions or unexpected CSP reports. Open for owner: QA-3 pink cog (M-10 step 5), M-07 step 11, human-judgement steps (auto* cells), AC-52 repeat-key reading, AC-72 5 s window note, Firefox/Safari, N-1, 1280x600 remainder, M-15 Linux/Windows. Grid recorded in test-plan.md.",
         "ci_ca51c4b": "2026-12-04: head ca51c4b: ubuntu x2 + windows success; macos-latest cancelled after 15 min, annotation: job not acquired by hosted runner (GitHub macOS arm64 capacity). Not a code failure; needs re-run or next push. 5c4de66, 7eea1b8, 4178fef all 4 green.",
         "qa_decisions": "Owner 2026-12-05: QA-3 b (adjust sprite before merge -> squad-frontend), OQ-1 a (AC-52 reworded in PRD), OQ-2 a (AC-72 note in PRD). Commit + push of the QA suite approved.",
-        "qa3": "2026-12-05 squad-frontend (orchestrator verified): vulnerable Virus redesigned (broken: pale, cracked core, snapped/missing spikes, loose tips >=14px); normal Virus pixel-identical; test/ui/sprites.test.js 8 tests (4 fail on old sprite); verify exit 0, 70 files / 1467 tests; QA-RENDER-01 auto pass at 1280x720 and 1280x600. Docs updated (test-cases step 4, test-plan M-10 step 4, implementation-log). Owner 2026-12-05: reads well (Chrome); commit + push approved."
+        "qa3": "2026-12-05 squad-frontend (orchestrator verified): vulnerable Virus redesigned (broken: pale, cracked core, snapped/missing spikes, loose tips >=14px); normal Virus pixel-identical; test/ui/sprites.test.js 8 tests (4 fail on old sprite); verify exit 0, 70 files / 1467 tests; QA-RENDER-01 auto pass at 1280x720 and 1280x600. Docs updated (test-cases step 4, test-plan M-10 step 4, implementation-log). Owner 2026-12-05: reads well (Chrome); commit + push approved.",
+        "pvr": "2026-12-05 owner enabled private vulnerability reporting; verified via public API GET /repos/nosaa19/mazemind-arena/private-vulnerability-reporting -> {enabled:true}. SECURITY.md already points to Security tab > Report a vulnerability. AC-76 can be ticked.",
+        "ci_fec9678": "2026-12-05 head fec9678: all 4 required checks success (incl. macos-latest).",
+        "release_decision": "Owner 2026-12-05: release PR #1 now with a QA waiver. Signed off QA-LAYOUT-01 s9, QA-MAP-01 s6+s11, QA-RENDER-01 s5 (Chrome). Carried over: #4 Firefox/Safari + N-1, #5 human-judgement steps + M-15 Linux/Windows, #6 OQ-3 pellet look. Owner merges with a merge commit once 4 checks green; then smoke check S-2.",
+        "hosting": "Owner 2026-12-05: plans to host the app on the owner's own domain after merge (changes OQ-R5 \"stay unhosted\"). Runbook section 8 (SR-1) is binding: send PROD_CSP as a response header, verify with curl, re-run QA-SANDBOX-02 on the hosted URL, set Vite base if served under a sub-path. Owner deploys; orchestrator never deploys."
       },
       "artifacts": [
         "05-release/runbook.md"
@@ -606,6 +610,28 @@
         "Hide for 5 s"
       ],
       "answer": "Owner 2026-12-05: Accept and document (AC-72 note; QA-PERF-01 step 3 waits 6 s)."
+    },
+    {
+      "id": "QA-OQ-3",
+      "phase": "release",
+      "question": "Power pellets are drawn as big pellets even when the setting is off (default), so eating one seems to do nothing",
+      "options": [
+        "Dim when off",
+        "Draw as food when off",
+        "Leave"
+      ],
+      "answer": "Owner 2026-12-05: leave it for later (follow-up after merge; not in PR #1). Behaviour matches AC-14."
+    },
+    {
+      "id": "RELEASE-WAIVER",
+      "phase": "release",
+      "question": "Release PR #1 before the full QA grid?",
+      "options": [
+        "Record, push, owner merges",
+        "Record, push, orchestrator merges",
+        "Don't release yet"
+      ],
+      "answer": "Owner 2026-12-05: Record, push, owner merges. Follow-up issues #4, #5, #6 opened."
     }
   ],
   "deps_installed": [
@@ -617,5 +643,5 @@
     "2026-12-04 npm audit fix (orchestrator): cross-spawn 7.0.6 -> 7.1.2 (transitive via eslint; GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, Windows-only). Lockfile only; npm audit 0; verify green; app bundle unchanged."
   ],
   "external": {},
-  "next_action": "Owner: Firefox/Safari QA (incl. QA-RENDER-01 step 5 re-check), N-1 or n/a, human-judgement steps, PR #1 checklists, private vulnerability reporting, merge with a merge commit once all 4 CI legs are green."
+  "next_action": "Owner merges PR #1 with Create a merge commit once all 4 checks are green; then smoke check S-2 (runbook). Hosting on the owner domain follows runbook section 8 (CSP header) in a follow-up."
 }

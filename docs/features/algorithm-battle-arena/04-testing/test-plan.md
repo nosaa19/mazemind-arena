@@ -680,6 +680,11 @@ re-runs on `npm run build && npm run preview`.
 every step that can be automated passed, and the steps that need a human eye are still open. They are listed in
 the run report [`docs/qa/runs/2026-12-04-pr1-ow3.md`](../../../qa/runs/2026-12-04-pr1-ow3.md).
 
+**Release waiver (owner, 2026-12-05):** PR #1 was merged with the cells below that still read *pending owner QA* not
+run. They are carried over: Firefox, Safari and N−1 to issue #4; the human-judgement steps and M-15 on Linux and
+Windows to issue #5. The owner signed off M-04 step 9 and M-06 steps 6 and 11 (as QA-LAYOUT-01 step 9 and
+QA-MAP-01 steps 6 and 11).
+
 #### Inner viewport 1280×720
 
 | Check | Chrome N | Chrome N−1 | Firefox N | Firefox N−1 | Safari N | Safari N−1 | Edge N | Edge N−1 |
