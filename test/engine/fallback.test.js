@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   availableMoves, createGameState, defaultConfig, deriveStreamKey, fallbackAction, mulberry32At,
 } from '../../engine/index.js';
-import { deepFreeze, readFixtureMap, STANDARD_TEST_CONFIG } from '../support/configs.js';
+import { deepFreeze, ONE_VIRUS, readFixtureMap, STANDARD_TEST_CONFIG } from '../support/configs.js';
 import { act, fallbackResolved, makeState, playEngineGame } from '../support/engine-game.js';
 
 const TWO_POW_32 = 4294967296;
@@ -98,9 +98,11 @@ describe('fallbackAction (§B.4)', () => {
 describe('AC-18 independence', () => {
   const seed = STANDARD_TEST_CONFIG.seed;
   const virusKey = deriveStreamKey(seed, 'virus.fallback', 0);
+  // One Virus that moves every tick, so every tick draws from the virus.fallback stream.
+  const STANDARD_ONE_VIRUS = { map: STANDARD_TEST_CONFIG.map, config: { ...STANDARD_TEST_CONFIG.config, ...ONE_VIRUS } };
 
-  /** Plays the standard config; the Runner either throws every tick (fallback `exception`) or never fails. */
-  function playWithRunner(runnerFails, { map, config } = STANDARD_TEST_CONFIG, maxTicks = 1000) {
+  /** Plays the standard map with one Virus; the Runner either throws every tick (fallback `exception`) or never fails. */
+  function playWithRunner(runnerFails, { map, config } = STANDARD_ONE_VIRUS, maxTicks = 1000) {
     const virusRaw = [];
     const run = playEngineGame({
       map, config, seed, maxTicks,
@@ -133,12 +135,12 @@ describe('AC-18 independence', () => {
   });
 
   it('(b) on separate-regions.json with a 1,000-tick limit, the Virus action sequence is identical', () => {
-    const setup = { map: readFixtureMap('separate-regions'), config: { ...STANDARD_TEST_CONFIG.config, maxTicks: 1000 } };
+    const setup = { map: readFixtureMap('separate-regions'), config: { ...STANDARD_ONE_VIRUS.config, maxTicks: 1000 } };
     const throwing = playWithRunner(true, setup, Infinity);
     const working = playWithRunner(false, setup, Infinity);
     expect(throwing.run.endReason).toBe('time_limit');
     expect(working.run.endReason).toBe('time_limit');
-    const virusActions = (r) => r.run.ticks.map((t) => t.virus.action);
+    const virusActions = (r) => r.run.ticks.map((t) => t.viruses[0].action);
     expect(virusActions(throwing)).toHaveLength(1000);
     expect(virusActions(working)).toEqual(virusActions(throwing));
     expect(working.run.ticks.map((t) => t.runner.action)).not.toEqual(throwing.run.ticks.map((t) => t.runner.action));

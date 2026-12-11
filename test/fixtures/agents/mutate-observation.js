@@ -32,7 +32,8 @@ function decideMove(state) {
     if (state === previous) problems.push('received the same object twice');
     if (state.map.length !== state.height || state.map[0][0] === 'MUTATED') problems.push('a map mutation leaked');
     if (state.self.x === -999 || state.runner.y === -999) problems.push('a position mutation leaked');
-    if (state.viruses.length !== 1) problems.push('a viruses mutation leaked');
+    // One entry per Virus in both lists, however many Viruses the game has; the vandal pushes an extra one.
+    if (state.spawns !== undefined && state.viruses.length !== state.spawns.viruses.length) problems.push('a viruses mutation leaked');
     if (state.width === 0 || state.score === 1000000000 || state.tick === -1) problems.push('a field mutation leaked');
     if (state.limits.decisionTimeoutMs === 1 || state.spawns === undefined) problems.push('a nested mutation leaked');
   }

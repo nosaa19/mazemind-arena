@@ -40,14 +40,15 @@ const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
  * @property {boolean} inFormField       focus is in an input, select, textarea or contenteditable
  * @property {boolean} dialogOpen        a modal <dialog> is open
  * @property {boolean} shortcutsEnabled  the "Keyboard shortcuts" switch
- * @property {'runner' | 'virus' | null} manualRole   the agent under manual control, if any
+ * @property {'runner' | 'virus' | null} manualRole   the role of the agent under manual control, if any
+ * @property {number} [manualIndex]   which Virus is under manual control (0 for the Runner)
  * @property {'inspect' | 'edit' | 'teleport'} pointer   the maze pointer mode
  * @property {{ x: number, y: number } | null} cursor    the grid cursor
  * @property {{ width: number, height: number } | null} grid   the map size
  */
 
 /**
- * @typedef {{ type: 'set_manual_direction', role: 'runner' | 'virus', action: string }
+ * @typedef {{ type: 'set_manual_direction', role: 'runner' | 'virus', index: number, action: string }
  *   | { type: 'toggle_pause' }
  *   | { type: 'undo' }
  *   | { type: 'cancel_mode' }
@@ -101,7 +102,8 @@ export function keyToCommand(key, context) {
   const manualRole = ctx.manualRole === 'runner' || ctx.manualRole === 'virus' ? ctx.manualRole : null;
   if (manualRole !== null && hasOwn(STEERING_CODES, code)) {
     if (key.repeat === true || key.shiftKey === true) return null;
-    return { type: 'set_manual_direction', role: manualRole, action: STEERING_CODES[code] };
+    const index = manualRole === 'virus' && Number.isInteger(ctx.manualIndex) ? ctx.manualIndex : 0;
+    return { type: 'set_manual_direction', role: manualRole, index, action: STEERING_CODES[code] };
   }
 
   const cursor = ctx.cursor ?? null;
@@ -123,12 +125,22 @@ export function keyToCommand(key, context) {
 }
 
 /**
- * The agent under manual control in a view, or null.
+ * The agent under manual control in a view, as `{role, index}`, or null.
+ * @param {import('../../engine/contract/types.js').SessionView} view
+ * @returns {{ role: 'runner' | 'virus', index: number } | null}
+ */
+export function manualAgentOf(view) {
+  if (view.game === null) return null;
+  if (view.game.runner.manual) return { role: 'runner', index: 0 };
+  const index = view.game.viruses.findIndex((v) => v.manual);
+  return index < 0 ? null : { role: 'virus', index };
+}
+
+/**
+ * The role of the agent under manual control in a view, or null.
  * @param {import('../../engine/contract/types.js').SessionView} view
  */
 export function manualRoleOf(view) {
-  if (view.game === null) return null;
-  if (view.game.runner.manual) return 'runner';
-  if (view.game.virus.manual) return 'virus';
-  return null;
+  const agent = manualAgentOf(view);
+  return agent === null ? null : agent.role;
 }

@@ -7,10 +7,12 @@
 // a turn are delivered once, in seq order, through `onEvents`, followed by one `onChange` when the view changed
 // (§E.6). `getView()` returns an immutable SessionView whose unchanged sub-objects keep their identity.
 import {
-  ACTIONS, BASE_TICKS_PER_SECOND, MAP_MAX_SIZE, MAP_MIN_SIZE, MAP_NAME_MAX_LENGTH, ROLES, SETTINGS_BOUNDS, SPEEDS, TILES,
+  ACTIONS, BASE_TICKS_PER_SECOND, MAP_MAX_SIZE, MAP_MIN_SIZE, MAP_NAME_MAX_LENGTH, MAX_VIRUSES, ROLES, SETTINGS_BOUNDS,
+  SPEEDS, TILES,
 } from '../engine/contract/constants.js';
 import {
-  countFood, createBlankMap, defaultConfig, editMap, floodFillRegion, parseMapFile, validateMap, validateSettings,
+  countFood, createBlankMap, defaultConfig, editMap, floodFillRegion, parseMapFile, releaseInTicks, validateMap,
+  validateSettings, virusMoves,
 } from '../engine/index.js';
 import { createAgentHost, statusForReason } from './agent-host.js';
 import { checkAgentSize, truncateMessage } from './agent-source.js';
@@ -255,10 +257,16 @@ export function createSession(options) {
   };
   const gm = (type, payload, at = where()) => emit('gm', type, payload, at);
 
-  const hosts = {};
-  for (const role of ROLES) {
-    hosts[role] = createAgentHost({ role, clock, scheduler: managedScheduler, executorFactory, emit, changed: markChanged, guard });
-  }
+  // One host for the Runner and one per possible Virus. Virus 1's host (index 0) holds the Virus selection and runs
+  // its load check; a game uses the first `virusCount` Virus hosts, and the others adopt Virus 1's program.
+  const hostOptions = { clock, scheduler: managedScheduler, executorFactory, emit, changed: markChanged, guard };
+  const hosts = {
+    runner: createAgentHost({ role: 'runner', ...hostOptions }),
+    virus: Array.from({ length: MAX_VIRUSES }, (_, index) => createAgentHost({ role: 'virus', index, ...hostOptions })),
+  };
+  /** The host that holds a role's selection and load check. */
+  const selectionHost = (role) => (role === 'runner' ? hosts.runner : hosts.virus[0]);
+  const allHosts = () => [hosts.runner, ...hosts.virus];
 
   function refreshValidation() {
     validation = deepFreeze(validateMap(currentMap()));
@@ -292,7 +300,7 @@ export function createSession(options) {
       seed: settings.seed,
       config: configFrom(settings),
       snapshot,
-      agents: { runner: hosts.runner.getSnapshot().selection, virus: hosts.virus.getSnapshot().selection },
+      agents: { runner: selectionHost('runner').getSnapshot().selection, virus: selectionHost('virus').getSnapshot().selection },
       getSpeed: () => speed,
       changed: markChanged,
       onMapEdited,
@@ -455,26 +463,32 @@ export function createSession(options) {
     const s = game.state;
     const config = game.config;
     const rows = remember('rows', [s.map.rows], () => Object.freeze(s.map.rows.slice()));
-    const agent = (role) => {
-      const a = s[role];
-      const direction = game.manualDirectionOf(role);
-      const vulnerable = s.powerTicks > 0;
-      return remember(`game.${role}`, [a, direction, role === 'virus' ? vulnerable : null], () => {
+    const agent = (role, index) => {
+      const a = role === 'runner' ? s.runner : s.viruses[index];
+      const direction = game.manualDirectionOf(role, index);
+      const extra = role === 'virus' ? [releaseInTicks(s, index), virusMoves(s, index, config)] : [null, null];
+      return remember(`game.${role}.${index}`, [a, direction, ...extra], () => {
         const view = {
           x: a.x, y: a.y, spawn: Object.freeze({ x: a.spawnX, y: a.spawnY }), frozen: a.frozen, manual: a.manual,
           manualDirection: a.manual ? direction : null,
         };
-        if (role === 'virus') view.vulnerable = vulnerable;
+        if (role === 'virus') {
+          view.index = index;
+          view.vulnerable = a.vulnerable;
+          view.releaseInTicks = extra[0];
+          view.movesThisTick = extra[1];
+        }
         return Object.freeze(view);
       });
     };
-    const runner = agent('runner');
-    const virus = agent('virus');
+    const runner = agent('runner', 0);
+    const virusViews = s.viruses.map((_, index) => agent('virus', index));
+    const viruses = remember('game.viruses', virusViews, () => Object.freeze(virusViews));
     const power = remember('game.power', [config.powerPelletsEnabled, s.powerTicks, config.vulnerableTicks], () => Object.freeze({
       enabled: config.powerPelletsEnabled, vulnerableTicksRemaining: s.powerTicks, duration: config.vulnerableTicks,
     }));
     const lastActions = game.lastActions;
-    return remember('game', [game, s, rows, runner, virus, power, lastActions], () => {
+    return remember('game', [game, s, rows, runner, viruses, power, lastActions], () => {
       const foodRemaining = countFood(s.map);
       return Object.freeze({
         tick: s.tick,
@@ -488,18 +502,28 @@ export function createSession(options) {
         height: s.map.height,
         rows,
         runner,
-        virus,
+        viruses,
+        virusSpeedPercent: config.virusSpeedPercent,
         lastActions,
       });
     });
   }
 
+  /**
+   * A role's view. For the Virus it sums up every Virus of the game: Frozen only when all are frozen, Manual when
+   * one is under manual control, otherwise the first Virus (by index) that is loading, has a persistent reason or
+   * fell back on its latest tick; `virusIndex` names that Virus (null when nothing is wrong, and for the Runner).
+   */
   function agentView(role) {
-    const h = hosts[role].getSnapshot();
+    const h = selectionHost(role).getSnapshot();
     const metrics = lastGame === null ? EMPTY_METRICS : lastGame.metrics[role].snapshot();
     const playing = inGame();
-    const frozen = playing && game.state[role].frozen;
-    const manual = playing && game.state[role].manual;
+    const members = !playing ? [] : (role === 'runner' ? [game.state.runner] : game.state.viruses);
+    const memberHosts = role === 'runner' ? [hosts.runner] : hosts.virus.slice(0, members.length);
+    const games = memberHosts.map((host) => host.getSnapshot());
+    const frozen = playing && members.every((a) => a.frozen);
+    const manualIndex = members.findIndex((a) => a.manual);
+    const manual = manualIndex >= 0;
     const selection = remember(`selection.${role}`, [h.selection], () => Object.freeze({
       kind: h.selection.kind,
       name: h.selection.name,
@@ -507,22 +531,34 @@ export function createSession(options) {
       exampleId: h.selection.exampleId,
       sha256: h.selection.sha256,
     }));
-    return remember(`agent.${role}`, [h, metrics, playing, frozen, manual, selection], () => {
+    return remember(`agent.${role}`, [h, ...games, metrics, playing, frozen, manualIndex, selection], () => {
       let status;
-      let reason;
-      let message;
-      const g = h.game;
-      if (playing && g !== null) {
-        const last = g.last;
-        const occurrence = last !== null && last.source === 'fallback' && g.persistentReason === null;
+      let reason = null;
+      let message = null;
+      let virusIndex = null;
+      const live = games.map((snap) => snap.game);
+      if (playing && live.every((g) => g !== null)) {
+        const occurrence = (g) => g.last !== null && g.last.source === 'fallback' && g.persistentReason === null;
+        const starting = live.findIndex((g) => g.starting);
+        const persistent = live.findIndex((g) => g.persistentReason !== null);
+        const fellBack = live.findIndex(occurrence);
         if (frozen) status = 'frozen';
         else if (manual) status = 'manual';
-        else if (g.starting) status = 'loading';
-        else if (g.persistentReason !== null) status = statusForReason(g.persistentReason);
-        else if (occurrence) status = 'fallback';
+        else if (starting >= 0) status = 'loading';
+        else if (persistent >= 0) status = statusForReason(live[persistent].persistentReason);
+        else if (fellBack >= 0) status = 'fallback';
         else status = 'ok';
-        reason = g.persistentReason !== null ? g.persistentReason : (occurrence ? last.reason : null);
-        message = g.persistentReason !== null ? g.persistentMessage : (occurrence ? last.message : null);
+        if (persistent >= 0) {
+          reason = live[persistent].persistentReason;
+          message = live[persistent].persistentMessage;
+          virusIndex = persistent;
+        } else if (fellBack >= 0) {
+          reason = live[fellBack].last.reason;
+          message = live[fellBack].last.message;
+          virusIndex = fellBack;
+        }
+        if (manual) virusIndex = manualIndex;
+        if (role === 'runner') virusIndex = null;
       } else {
         status = h.verdict.status;
         reason = h.verdict.reason;
@@ -533,6 +569,7 @@ export function createSession(options) {
         status,
         reason,
         message,
+        virusIndex,
         loadMs: h.verdict.loadMs,
         metrics,
         diagnostics: h.verdict.diagnostics,
@@ -571,6 +608,17 @@ export function createSession(options) {
 
   // ---- commands ----------------------------------------------------------------------------------------------------
 
+  /** An invalid_argument Result when `index` names no agent of the current game; null when it is fine. */
+  function badIndex(role, index) {
+    if (role === 'runner') return index === 0 ? null : invalidArgument('The Runner has no index; leave it out or pass 0.');
+    const count = game.state.viruses.length;
+    if (Number.isInteger(index) && index >= 0 && index < count) return null;
+    return invalidArgument(`index must pick a Virus of this game: 0 to ${count - 1}.`, { min: 0, max: count - 1 });
+  }
+
+  /** Queue entries carry `index` for a Virus only, so Runner entries keep their v1 shape. */
+  const indexField = (role, index) => (role === 'virus' ? { index } : {});
+
   const session = {
     getView() {
       if (viewCache === null) viewCache = buildView();
@@ -589,7 +637,7 @@ export function createSession(options) {
       return command('start', () => {
         const count = validation.errors.length;
         if (count > 0) return fail('validation_errors', `Fix ${count} map error${count === 1 ? '' : 's'} before starting.`, { count });
-        const loading = ROLES.filter((role) => hosts[role].isLoading());
+        const loading = ROLES.filter((role) => selectionHost(role).isLoading());
         if (loading.length > 0) return fail('agent_loading', 'Wait until the selected algorithm has loaded.', { roles: loading });
         gameGen += 1;
         sessionUndo = { available: false, appliedCells: null };
@@ -689,7 +737,7 @@ export function createSession(options) {
         if (!normalized.ok) return normalized;
         const value = normalized.value;
         gm('algorithm_selected', { role, kind: value.kind, name: value.name, size: value.size, sha256: value.sha256 });
-        hosts[role].select(value, { seed: settings.seed });
+        selectionHost(role).select(value, { seed: settings.seed });
         markChanged();
         return { ok: true };
       });
@@ -766,39 +814,47 @@ export function createSession(options) {
       });
     },
 
-    teleport(role, x, y) {
+    teleport(role, x, y, index = 0) {
       return command('teleport', () => {
         if (!isRole(role)) return invalidArgument('role must be "runner" or "virus".');
         if (!Number.isInteger(x) || !Number.isInteger(y)) return invalidArgument('teleport needs integer coordinates.');
-        const issued = game.issue({ kind: 'teleport', role, x, y });
+        const bad = badIndex(role, index);
+        if (bad !== null) return bad;
+        const issued = game.issue({ kind: 'teleport', role, ...indexField(role, index), x, y });
         markChanged();
         return { ok: true, seq: issued.seq, mode: issued.mode };
       });
     },
 
-    setFrozen(role, on) {
+    setFrozen(role, on, index = 0) {
       return command('setFrozen', () => {
         if (!isRole(role) || typeof on !== 'boolean') return invalidArgument('setFrozen needs a role and a boolean.');
-        const issued = game.issue({ kind: 'freeze', role, on });
+        const bad = badIndex(role, index);
+        if (bad !== null) return bad;
+        const issued = game.issue({ kind: 'freeze', role, ...indexField(role, index), on });
         markChanged();
         return { ok: true, seq: issued.seq, mode: issued.mode };
       });
     },
 
-    setManual(role, on) {
+    setManual(role, on, index = 0) {
       return command('setManual', () => {
         if (!isRole(role) || typeof on !== 'boolean') return invalidArgument('setManual needs a role and a boolean.');
-        const issued = game.issue({ kind: 'manual', role, on });
+        const bad = badIndex(role, index);
+        if (bad !== null) return bad;
+        const issued = game.issue({ kind: 'manual', role, ...indexField(role, index), on });
         markChanged();
         return { ok: true, seq: issued.seq, mode: issued.mode };
       });
     },
 
-    setManualDirection(role, action) {
+    setManualDirection(role, action, index = 0) {
       return command('setManualDirection', () => {
         if (!isRole(role)) return invalidArgument('role must be "runner" or "virus".');
         if (typeof action !== 'string' || !ACTIONS.includes(action)) return invalidArgument('action must be UP, DOWN, LEFT, RIGHT or STAY.');
-        const issued = game.issue({ kind: 'manualDirection', role, action });
+        const bad = badIndex(role, index);
+        if (bad !== null) return bad;
+        const issued = game.issue({ kind: 'manualDirection', role, ...indexField(role, index), action });
         markChanged();
         return { ok: true, seq: issued.seq, mode: issued.mode };
       });
@@ -851,7 +907,7 @@ export function createSession(options) {
       if (disposed) return;
       turn(() => {
         if (game !== null) game.abort(null);
-        for (const role of ROLES) hosts[role].dispose();
+        for (const host of allHosts()) host.dispose();
       });
       disposed = true;
       for (const handle of liveTimers) scheduler.clearTimeout(handle);

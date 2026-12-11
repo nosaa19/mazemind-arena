@@ -20,7 +20,8 @@ describe('Restart resets the game (AC-10, AC-51, AC-52)', () => {
     expect(t.session.setFrozen('virus', true)).toMatchObject({ ok: true });
     t.session.step();
     const before = t.view();
-    expect(before.game).toMatchObject({ runner: { manual: true, manualDirection: 'UP' }, virus: { frozen: true } });
+    expect(before.game).toMatchObject({ runner: { manual: true, manualDirection: 'UP' } });
+    expect(before.game.viruses[0].frozen).toBe(true);
     expect(before.agents.runner.metrics.manualMoves).toBeGreaterThan(0);
     expect(before.agents.runner.metrics.decisions).toBeGreaterThan(0);
 
@@ -29,7 +30,7 @@ describe('Restart resets the game (AC-10, AC-51, AC-52)', () => {
     expect(view.lifecycle).toBe('running');
     expect(view.game.runner).toMatchObject({ manual: false, frozen: false });
     expect(view.game.runner.manualDirection).toBeNull();
-    expect(view.game.virus).toMatchObject({ manual: false, frozen: false });
+    for (const virus of view.game.viruses) expect(virus).toMatchObject({ manual: false, frozen: false });
     expect(view.agents.runner.status).not.toBe('manual');
     expect(view.agents.virus.status).not.toBe('frozen');
     for (const role of ['runner', 'virus']) {

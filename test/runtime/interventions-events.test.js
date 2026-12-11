@@ -2,6 +2,7 @@
 // Also the in-game intervention rules: teleport (AC-50), freeze (AC-51) and manual control (AC-52).
 import { describe, expect, it } from 'vitest';
 import { LOG_EVENT_TYPES } from '../../engine/index.js';
+import { ONE_VIRUS } from '../support/configs.js';
 import { mapFrom } from '../support/engine-game.js';
 import { decideMessages } from '../support/fake-executor.js';
 import { createTestSession } from '../support/fake-time.js';
@@ -12,8 +13,9 @@ const ROOM = Object.freeze({ ...mapFrom([...ROOM_ROWS], [1, 1], [5, 5]), name: '
 const ROOM_META = Object.freeze({ name: 'Room', origin: 'bundled', bundledId: 'room' });
 const roomFile = JSON.stringify({ formatVersion: 1, name: 'Imported', width: 7, height: 7, rows: ROOM_ROWS, spawns: { runner: { x: 1, y: 1 }, virus: { x: 5, y: 5 } } });
 
+// One Virus that moves every tick: these are the per-agent intervention rules (the team's are in virus-team.test.js).
 function room(config = {}) {
-  return createTestSession({ map: ROOM, mapMeta: ROOM_META, config: { maxTicks: null, initialLives: 9, ...config } });
+  return createTestSession({ map: ROOM, mapMeta: ROOM_META, config: { ...ONE_VIRUS, maxTicks: null, initialLives: 9, ...config } });
 }
 
 /** gm events since `from` (an index into t.events). */
@@ -58,7 +60,7 @@ describe('exactly one gm event per GM action (AC-53)', () => {
     once('fill', () => t.session.edit({ kind: 'fill', tile: 'PATH', x: 4, y: 3 }), 'edit');
     once('undo', () => t.session.undo(), 'undo');
     once('spawn', () => t.session.edit({ kind: 'spawn', role: 'runner', x: 2, y: 2 }), 'spawn_move');
-    const virus = t.view().game.virus;
+    const virus = t.view().game.viruses[0];
     once('teleport', () => t.session.teleport('runner', 3, 2), 'teleport');
     const rejected = once('rejected teleport', () => t.session.teleport('runner', virus.x, virus.y), 'teleport');
     expect(rejected.payload).toMatchObject({ outcome: 'rejected', reason: 'occupied' });
@@ -118,7 +120,7 @@ describe('teleport (AC-50)', () => {
     const t = room();
     t.session.start();
     t.session.pause();
-    const { virus } = t.view().game;
+    const [virus] = t.view().game.viruses;
     for (const [x, y] of [[9, 9], [0, 0], [virus.x, virus.y]]) {
       expect(t.session.teleport('runner', x, y)).toMatchObject({ ok: true, mode: 'immediate' });
     }
@@ -202,10 +204,10 @@ describe('manual control (AC-52)', () => {
     t.session.setManual('runner', true);
     const manual = t.eventsOf('gm', 'manual').map((e) => e.payload);
     expect(manual).toEqual([
-      { seq: 2, role: 'virus', on: true, outcome: 'applied', otherTurnedOff: false },
+      { seq: 2, role: 'virus', index: 0, on: true, outcome: 'applied', otherTurnedOff: false },
       { seq: 3, role: 'runner', on: true, outcome: 'applied', otherTurnedOff: true },
     ]);
-    expect(t.view().game.virus.manual).toBe(false);
+    expect(t.view().game.viruses[0].manual).toBe(false);
     expect(t.view().game.runner).toMatchObject({ manual: true, manualDirection: 'STAY' });
     t.session.step();
     expect(t.session.getRecord().ticks.at(-1).slice(0, 3)).toEqual(['STAY', 'manual', null]);

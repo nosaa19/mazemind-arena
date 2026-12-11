@@ -14,4 +14,5 @@ export { availableMoves, buildObservation } from './core/observation.js';
 export { fallbackAction } from './core/fallback.js';
 export { applyIntervention, editMap } from './core/interventions.js';
 export { resolveTick } from './core/step.js';
+export { releaseInTicks, speedAllows, streamNameFor, virusMoves } from './core/viruses.js';
 export { deriveStreamKey, fallbackUnit, fmix32, mulberry32At, streamUnit } from './core/rng.js';

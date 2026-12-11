@@ -6,10 +6,10 @@
 import { WALL_CHAR } from './map.js';
 
 /**
- * The nearest non-Wall cell to `from` that is not `avoid`, or null when there is none.
+ * The nearest non-Wall cell to `from` that is none of `avoid`, or null when there is none.
  * @param {{ width: number, height: number, rows: string[] }} map
  * @param {{ x: number, y: number }} from
- * @param {{ x: number, y: number } | null} avoid the other agent's cell
+ * @param {Array<{ x: number, y: number }>} avoid the cells of the agents this one may not share a cell with
  * @returns {{ x: number, y: number } | null}
  */
 export function nearestFreeCell(map, from, avoid) {
@@ -20,7 +20,7 @@ export function nearestFreeCell(map, from, avoid) {
     const row = map.rows[y];
     for (let x = 0; x < map.width; x += 1) {
       if (row[x] === WALL_CHAR) continue;
-      if (avoid !== null && x === avoid.x && y === avoid.y) continue;
+      if (avoid.some((p) => p.x === x && p.y === y)) continue;
       const distance = Math.abs(x - from.x) + Math.abs(y - from.y);
       if (distance < bestDistance) {
         bestDistance = distance;

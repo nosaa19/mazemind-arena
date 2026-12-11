@@ -1,5 +1,6 @@
 // Cases: first load (QA-BOOT-01), loading algorithms (QA-LOAD-01), Players and Game Status (QA-PLAYERS-01).
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
 import { sleep } from "../lib/cdp.mjs";
 import { chooseFile } from "../lib/app.mjs";
 
@@ -153,6 +154,23 @@ async function M02(ctx) {
   await sleep(300);
   const pl9 = await app.players();
   ctx.ok('9', pl9.Status[0] === 'Random (default)' && pl9.Status[1] === 'Random (default)', pl9.Status.join(' / '));
+  // 10 download the examples from the help line, then load the downloaded runner.js back
+  const dl = path.join(ctx.cfg.out, 'downloads', `${ctx.browser}-${ctx.vp}-examples`);
+  rmSync(dl, { recursive: true, force: true }); mkdirSync(dl, { recursive: true });
+  await p.conn.sendRaw('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl, eventsEnabled: true });
+  const help10 = await p.ev(`document.querySelector('#panel-players .pickers-help')?.textContent ?? ''`);
+  for (const file of ['runner.js', 'virus.js']) {
+    await p.click('#panel-players .pickers-help button', file);
+    for (let i = 0; i < 40 && !existsSync(path.join(dl, file)); i++) await sleep(100);
+  }
+  // The downloads are the random-move starters, saved as runner.js and virus.js.
+  const same = (file) => existsSync(path.join(dl, file)) && readFileSync(path.join(dl, file), 'utf8') === readFileSync(ctx.repoFile(`examples/starter-${file}`), 'utf8');
+  const lines10 = (await app.statusLines()).map((l) => l.text);
+  await chooseFile(app, 'Load .js file for the Runner', '#panel-players', path.join(dl, 'runner.js'));
+  await sleep(1500);
+  const pl10 = await app.players();
+  ctx.ok('10', /JavaScript file/.test(help10) && /Algorithm API docs/.test(help10) && same('runner.js') && same('virus.js') && lines10.some((t) => /Downloaded virus\.js/.test(t)) && pl10.Status[0] === 'OK',
+    `help "${help10.replace(/\s+/g, ' ').slice(0, 160)}"; runner.js identical=${same('runner.js')}, virus.js identical=${same('virus.js')}; message "${lines10.find((t) => /Downloaded/.test(t))}"; loaded back: ${pl10.Status[0]}`);
   await p.close();
 }
 

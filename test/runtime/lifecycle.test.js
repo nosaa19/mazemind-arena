@@ -148,8 +148,9 @@ describe('LogEvent shape (§F)', () => {
   });
 });
 
-describe('match record 0.1.0 (§G)', () => {
-  const config = deepFreeze({ initialLives: 3, maxTicks: 3000, foodPoints: 10, powerPelletsEnabled: false, pelletPoints: 50, vulnerableTicks: 40, virusCapturePoints: 200, decisionTimeoutMs: 50 });
+describe('match record 0.2.0 (§G)', () => {
+  const config = deepFreeze({ initialLives: 3, maxTicks: 3000, virusCount: 2, virusSpeedPercent: 75, virusReleaseTicks: 8, foodPoints: 10,
+    powerPelletsEnabled: false, pelletPoints: 50, vulnerableTicks: 40, virusCapturePoints: 200, decisionTimeoutMs: 50 });
   const agents = {
     runner: { kind: 'file', name: 'runner.js', sha256: 'a'.repeat(64), size: 10, text: 'secret student text' },
     virus: { kind: 'random', name: 'Random (default)', sha256: null },
@@ -160,17 +161,20 @@ describe('match record 0.1.0 (§G)', () => {
     const record = createMatchRecord({ seed: TEST_SEED, config, initialMap: map, agents });
     map.rows[1] = 'changed';
     map.spawns.runner.x = 99;
-    record.addTick({ runner: { action: 'UP', source: 'algorithm', reason: null }, virus: { action: 'LEFT', source: 'fallback', reason: 'timeout' } });
-    record.addIntervention({ seq: 1, boundary: 1, type: 'freeze', role: 'virus', on: true, outcome: 'applied', reason: null });
+    record.addTick({ runner: { action: 'UP', source: 'algorithm', reason: null }, viruses: [
+      { action: 'LEFT', source: 'fallback', reason: 'timeout' }, { action: 'STAY', source: 'resting', reason: null }] });
+    record.addIntervention({ seq: 1, boundary: 1, type: 'freeze', role: 'virus', index: 1, on: true, outcome: 'applied', reason: null });
     record.setEnd(1, 'stopped_by_gm');
     record.setEnd(5, 'time_limit');
     const snap = record.snapshot();
     expect(Object.keys(snap)).toEqual(['recordFormatVersion', 'experimental', 'versions', 'seed', 'config', 'initialMap', 'agents', 'ticks', 'interventions', 'end']);
     expect(snap.recordFormatVersion).toBe(RECORD_FORMAT_VERSION);
     expect(snap.experimental).toBe(true);
-    expect(snap.versions).toEqual({ api: '1.0.0', rules: '1.0.0', mapFormat: 1, prng: 'mulberry32-ctr/fmix32@1' });
+    expect(snap.recordFormatVersion).toBe('0.2.0');
+    expect(snap.versions).toEqual({ api: '1.1.0', rules: '2.0.0', mapFormat: 1, prng: 'mulberry32-ctr/fmix32@1' });
     expect(snap.seed).toBe(TEST_SEED);
-    expect(Object.keys(snap.config)).toEqual(['initialLives', 'maxTicks', 'foodPoints', 'powerPelletsEnabled', 'pelletPoints', 'vulnerableTicks', 'virusCapturePoints', 'decisionTimeoutMs']);
+    expect(Object.keys(snap.config)).toEqual(['initialLives', 'maxTicks', 'virusCount', 'virusSpeedPercent', 'virusReleaseTicks',
+      'foodPoints', 'powerPelletsEnabled', 'pelletPoints', 'vulnerableTicks', 'virusCapturePoints', 'decisionTimeoutMs']);
     expect(snap.initialMap.formatVersion).toBe(1);
     expect(snap.initialMap.rows).toEqual(DEFAULT_MAP.rows);
     expect(snap.initialMap.spawns.runner).toEqual(DEFAULT_MAP.spawns.runner);
@@ -179,8 +183,10 @@ describe('match record 0.1.0 (§G)', () => {
       virus: { source: 'random', name: 'Random (default)', sha256: null },
     });
     expect(JSON.stringify(snap)).not.toContain('secret student text');
-    expect(snap.ticks).toEqual([['UP', 'algorithm', null, 'LEFT', 'fallback', 'timeout']]);
-    expect(snap.ticks[0]).toHaveLength(6);
+    // The Runner's triple, then one per Virus.
+    expect(snap.ticks).toEqual([['UP', 'algorithm', null, 'LEFT', 'fallback', 'timeout', 'STAY', 'resting', null]]);
+    expect(snap.ticks[0]).toHaveLength(9);
+    expect(snap.interventions[0]).toMatchObject({ type: 'freeze', role: 'virus', index: 1 });
     expect(snap.end).toEqual({ boundary: 1, reason: 'stopped_by_gm' });
   });
 
@@ -253,7 +259,7 @@ describe('session: Restart semantics (AC-10, AC-16)', () => {
     const view = t.view();
     expect(view.lifecycle).toBe('running');
     expect(view.game).toMatchObject({ tick: 1, score: expect.any(Number), lives: 7 });
-    expect(view.game.virus.frozen).toBe(false);
+    expect(view.game.viruses.every((v) => !v.frozen)).toBe(true);
     expect(view.game.rows[1]).toBe(DEFAULT_MAP.rows[1]);
     const record = t.session.getRecord();
     expect(record.seed).toBe(TEST_SEED);
@@ -420,7 +426,7 @@ describe('session: the view (§E.5)', () => {
     const t = createTestSession({ config: { maxTicks: null } });
     t.session.start();
     t.session.setFrozen('runner', true);
-    expect(t.view().pending).toEqual([{ seq: 1, kind: 'freeze', role: 'runner', cells: null, on: true }]);
+    expect(t.view().pending).toEqual([{ seq: 1, kind: 'freeze', role: 'runner', index: null, cells: null, on: true }]);
     expect(Object.isFrozen(t.view().pending)).toBe(true);
     t.runToTick(2);
     expect(t.view().pending).toEqual([]);

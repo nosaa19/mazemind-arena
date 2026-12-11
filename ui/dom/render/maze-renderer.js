@@ -10,7 +10,7 @@
 // Nothing flashes: every overlay is steady while it is shown.
 import { agentDrawPosition, isTweening } from '../../model/render-snapshot.js';
 import {
-  drawBadge, drawCountdownRing, drawFrozenFrame, drawManualArrows, drawRunner, drawVirus,
+  drawBadge, drawCountdownRing, drawFrozenFrame, drawManualArrows, drawRunner, drawVirus, VIRUS_COLORS,
 } from './sprites.js';
 import { createTileLayer, TILE_COLORS } from './tiles.js';
 
@@ -50,7 +50,7 @@ export function createMazeRenderer(canvas, { onError = () => {} } = {}) {
   const tiles = createTileLayer(canvas.ownerDocument);
   let lastSerial = null;
   let tweenStart = 0;
-  const heading = { runner: 'RIGHT', virus: 'LEFT' };
+  const heading = { runner: 'RIGHT' };
 
   function outline(x, y, s, color, width, dash = null) {
     g.save();
@@ -110,13 +110,24 @@ export function createMazeRenderer(canvas, { onError = () => {} } = {}) {
   function drawAgents(snapshot, s, elapsed) {
     if (snapshot.agents === null) return;
     const power = snapshot.power;
-    for (const role of ['virus', 'runner']) {
-      const agent = snapshot.agents[role];
-      const at = agentDrawPosition(snapshot, role, elapsed);
-      if (agent.manual && agent.manualDirection !== null && agent.manualDirection !== 'STAY') heading[role] = agent.manualDirection;
+    const { runner, viruses } = snapshot.agents;
+    // Viruses first, the highest index at the bottom, so Virus 1 and then the Runner are on top.
+    const order = viruses.map((agent, index) => ({ role: 'virus', agent, index })).reverse()
+      .concat([{ role: 'runner', agent: runner, index: 0 }]);
+    const labelled = viruses.length > 1;
+    for (const { role, agent, index } of order) {
+      const at = agentDrawPosition(snapshot, role, elapsed, index);
+      if (role === 'runner' && agent.manual && agent.manualDirection !== null && agent.manualDirection !== 'STAY') {
+        heading.runner = agent.manualDirection;
+      }
       if (agent.frozen) drawFrozenFrame(g, at.x, at.y, s);
-      if (role === 'runner') drawRunner(g, at.x, at.y, s, { heading: heading.runner });
-      else drawVirus(g, at.x, at.y, s, { vulnerable: agent.vulnerable });
+      if (role === 'runner') {
+        drawRunner(g, at.x, at.y, s, { heading: heading.runner });
+      } else {
+        drawVirus(g, at.x, at.y, s, {
+          vulnerable: agent.vulnerable, color: VIRUS_COLORS[index % VIRUS_COLORS.length], label: labelled ? index + 1 : null,
+        });
+      }
       if (agent.manual) drawManualArrows(g, at.x, at.y, s, agent.manualDirection ?? 'STAY');
       if (role === 'virus' && agent.vulnerable && power !== null && power.duration > 0) {
         drawCountdownRing(g, at.x, at.y, s, power.vulnerableTicksRemaining / power.duration);
@@ -127,16 +138,15 @@ export function createMazeRenderer(canvas, { onError = () => {} } = {}) {
     }
   }
 
+  /** The Runner's chevron points where it last moved (a Virus has no heading). */
   function updateHeadings(snapshot) {
     if (snapshot.agents === null) return;
-    for (const role of ['runner', 'virus']) {
-      const a = snapshot.agents[role];
-      const dx = a.x - a.fromX;
-      const dy = a.y - a.fromY;
-      if (a.jump || (dx === 0 && dy === 0)) continue;
-      if (Math.abs(dx) >= Math.abs(dy)) heading[role] = dx > 0 ? 'RIGHT' : 'LEFT';
-      else heading[role] = dy > 0 ? 'DOWN' : 'UP';
-    }
+    const a = snapshot.agents.runner;
+    const dx = a.x - a.fromX;
+    const dy = a.y - a.fromY;
+    if (a.jump || (dx === 0 && dy === 0)) return;
+    if (Math.abs(dx) >= Math.abs(dy)) heading.runner = dx > 0 ? 'RIGHT' : 'LEFT';
+    else heading.runner = dy > 0 ? 'DOWN' : 'UP';
   }
 
   return {

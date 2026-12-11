@@ -76,13 +76,13 @@ describe('applyQueuedIntervention (unit)', () => {
 
   it('rejects a manual direction with not_manual unless the role is under manual control', () => {
     const r = applyQueuedIntervention(state, { seq: 1, gameGen: 1, kind: 'manualDirection', role: 'runner', action: 'LEFT' }, ENV());
-    expect(r.recorded).toEqual({ seq: 1, boundary: 4, type: 'manualDirection', role: 'runner', action: 'LEFT', outcome: 'rejected', reason: 'not_manual' });
+    expect(r.recorded).toEqual({ seq: 1, boundary: 4, type: 'manualDirection', role: 'runner', index: 0, action: 'LEFT', outcome: 'rejected', reason: 'not_manual' });
     expect(r.manualDirection).toBeNull();
     const manual = applyQueuedIntervention(state, { seq: 2, gameGen: 1, kind: 'manual', role: 'runner', on: true }, ENV());
-    expect(manual.manualDirection).toEqual({ role: 'runner', action: 'STAY' });
+    expect(manual.manualDirection).toEqual({ role: 'runner', index: 0, action: 'STAY' });
     expect(manual.gm).toEqual({ type: 'manual', payload: { seq: 2, role: 'runner', on: true, outcome: 'applied', otherTurnedOff: false } });
     const dir = applyQueuedIntervention(manual.state, { seq: 3, gameGen: 1, kind: 'manualDirection', role: 'runner', action: 'LEFT' }, ENV());
-    expect(dir.manualDirection).toEqual({ role: 'runner', action: 'LEFT' });
+    expect(dir.manualDirection).toEqual({ role: 'runner', index: 0, action: 'LEFT' });
   });
 });
 
@@ -91,11 +91,11 @@ describe('the queue (unit)', () => {
     const q = createInterventionQueue();
     q.push({ seq: 2, gameGen: 5, kind: 'teleport', role: 'runner', x: 3, y: 3 });
     q.push({ seq: 1, gameGen: 5, kind: 'stroke', tile: 'WALL', cells: [[1, 2], [2, 2]] });
-    q.push({ seq: 3, gameGen: 4, kind: 'freeze', role: 'virus', on: true });
+    q.push({ seq: 3, gameGen: 4, kind: 'freeze', role: 'virus', index: 2, on: true });
     expect(q.pending()).toEqual([
-      { seq: 1, kind: 'stroke', role: null, cells: [[1, 2], [2, 2]], on: null },
-      { seq: 2, kind: 'teleport', role: 'runner', cells: [[3, 3]], on: null },
-      { seq: 3, kind: 'freeze', role: 'virus', cells: null, on: true },
+      { seq: 1, kind: 'stroke', role: null, index: null, cells: [[1, 2], [2, 2]], on: null },
+      { seq: 2, kind: 'teleport', role: 'runner', index: null, cells: [[3, 3]], on: null },
+      { seq: 3, kind: 'freeze', role: 'virus', index: 2, cells: null, on: true },
     ]);
     const before = q.pending();
     expect(q.pending()).toBe(before);
@@ -107,9 +107,9 @@ describe('the queue (unit)', () => {
   });
 
   it('builds pending views for every kind', () => {
-    expect(pendingOf({ seq: 1, kind: 'fill', tile: 'PATH', x: 2, y: 3 })).toEqual({ seq: 1, kind: 'fill', role: null, cells: [[2, 3]], on: null });
-    expect(pendingOf({ seq: 2, kind: 'undo', role: null, undoOf: 1 })).toEqual({ seq: 2, kind: 'undo', role: null, cells: null, on: null });
-    expect(pendingOf({ seq: 3, kind: 'manualDirection', role: 'virus', action: 'UP' })).toEqual({ seq: 3, kind: 'manualDirection', role: 'virus', cells: null, on: null });
+    expect(pendingOf({ seq: 1, kind: 'fill', tile: 'PATH', x: 2, y: 3 })).toEqual({ seq: 1, kind: 'fill', role: null, index: null, cells: [[2, 3]], on: null });
+    expect(pendingOf({ seq: 2, kind: 'undo', role: null, undoOf: 1 })).toEqual({ seq: 2, kind: 'undo', role: null, index: null, cells: null, on: null });
+    expect(pendingOf({ seq: 3, kind: 'manualDirection', role: 'virus', index: 1, action: 'UP' })).toEqual({ seq: 3, kind: 'manualDirection', role: 'virus', index: 1, cells: null, on: null });
   });
 });
 
@@ -135,7 +135,7 @@ describe('queued while Running, immediate while Paused (AC-37, AC-84)', () => {
     t.runToTick(2);
     const result = t.session.edit({ kind: 'fill', tile: 'WALL', x: 3, y: 3 });
     expect(result).toMatchObject({ ok: true, mode: 'queued' });
-    expect(t.view().pending).toEqual([{ seq: result.seq, kind: 'fill', role: null, cells: [[3, 3]], on: null }]);
+    expect(t.view().pending).toEqual([{ seq: result.seq, kind: 'fill', role: null, index: null, cells: [[3, 3]], on: null }]);
     expect(t.eventsOf('gm', 'edit')).toEqual([]);
     t.runToTick(3);
     expect(t.view().pending).toEqual([]);

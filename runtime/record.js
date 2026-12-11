@@ -1,15 +1,18 @@
-// Match record 0.1.0 (api-contract §G; AC-55). Experimental, with no compatibility promise (NQ5).
+// Match record 0.2.0 (api-contract §G; AC-55). Experimental, with no compatibility promise (NQ5).
 //
-// Inputs only: the Start snapshot (deep copy), the config, the seed, the versions, each agent's identity, one flat
-// 6-element entry per resolved tick, and every applied or rejected intervention in primitive form. Displacements,
-// captures and outcomes are re-derived by replay; the recorded outcome fields are informational.
+// Inputs only: the Start snapshot (deep copy), the config, the seed, the versions, each role's identity (every
+// Virus runs the one Virus program), one flat entry per resolved tick — [action, source, reason] for the Runner,
+// then for each Virus in index order — and every applied or rejected intervention in primitive form.
+// Displacements, captures and outcomes are re-derived by replay; the recorded outcome fields are informational.
+// 0.2.0 (rules 2.0.0): the Virus settings in the config, one triple per Virus, and `index` on Virus interventions.
 import {
   API_VERSION, MAP_FORMAT_VERSION, PRNG_ID, RECORD_FORMAT_VERSION, RULES_VERSION,
 } from '../engine/contract/constants.js';
 
 /** GameConfig keys in record order (§G). */
-export const RECORD_CONFIG_KEYS = Object.freeze(['initialLives', 'maxTicks', 'foodPoints', 'powerPelletsEnabled',
-  'pelletPoints', 'vulnerableTicks', 'virusCapturePoints', 'decisionTimeoutMs']);
+export const RECORD_CONFIG_KEYS = Object.freeze(['initialLives', 'maxTicks', 'virusCount', 'virusSpeedPercent',
+  'virusReleaseTicks', 'foodPoints', 'powerPelletsEnabled', 'pelletPoints', 'vulnerableTicks', 'virusCapturePoints',
+  'decisionTimeoutMs']);
 
 export const RANDOM_AGENT_NAME = 'Random (default)';
 
@@ -65,11 +68,12 @@ export function createMatchRecord({ seed, config, initialMap, agents }) {
   return {
     /**
      * Appended only after the tick resolves (Reference B step 8).
-     * @param {{ runner: import('../engine/contract/types.js').ResolvedAction, virus: import('../engine/contract/types.js').ResolvedAction }} actions
+     * @param {{ runner: import('../engine/contract/types.js').ResolvedAction, viruses: import('../engine/contract/types.js').ResolvedAction[] }} actions
      */
     addTick(actions) {
-      const { runner, virus } = actions;
-      data.ticks.push([runner.action, runner.source, runner.reason, virus.action, virus.source, virus.reason]);
+      const entry = [];
+      for (const a of [actions.runner, ...actions.viruses]) entry.push(a.action, a.source, a.reason);
+      data.ticks.push(entry);
     },
     /** @param {import('../engine/contract/types.js').RecordedIntervention} entry */
     addIntervention(entry) {

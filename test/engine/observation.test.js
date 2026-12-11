@@ -1,15 +1,15 @@
-// Observation schema v1 (Reference A; api-contract §A.3; AC-21, AC-22) and availableMoves.
+// Observation schema v1.1 (Reference A; api-contract §A.3; AC-21, AC-22) and availableMoves.
 import { describe, expect, it } from 'vitest';
 import {
   API_VERSION, availableMoves, buildObservation, createGameState, defaultConfig, INIT_TIMEOUT_MS, MOVE_ACTIONS, TILES,
 } from '../../engine/index.js';
-import { deepFreeze, STANDARD_TEST_CONFIG } from '../support/configs.js';
+import { deepFreeze, ONE_VIRUS, STANDARD_TEST_CONFIG } from '../support/configs.js';
 import { makeState, mapFrom } from '../support/engine-game.js';
 
 // The exact §A.3 field list, in order. Being exhaustive also proves that no other field exists, so no field can
 // use the legacy role name (AC-21) without this list changing.
-const OBSERVATION_KEYS = ['apiVersion', 'role', 'tick', 'maxTicks', 'width', 'height', 'map', 'self', 'runner', 'viruses',
-  'spawns', 'availableMoves', 'score', 'remainingLives', 'foodRemaining', 'power', 'limits', 'lastAction'];
+const OBSERVATION_KEYS = ['apiVersion', 'role', 'tick', 'maxTicks', 'width', 'height', 'map', 'self', 'selfIndex', 'runner',
+  'viruses', 'spawns', 'availableMoves', 'score', 'remainingLives', 'foodRemaining', 'power', 'speed', 'limits', 'lastAction'];
 
 const EXAMPLE_MAP = deepFreeze(mapFrom(['#######', '#..o..#', '#_###_#', '#.._..#', '#######'], [1, 1], [5, 3]));
 
@@ -17,10 +17,13 @@ const isInt = (v) => Number.isInteger(v);
 const isPoint = (p) => p !== null && typeof p === 'object' && Object.keys(p).join() === 'x,y' && isInt(p.x) && isInt(p.y);
 
 describe('buildObservation (§A.3)', () => {
-  it('matches the §A.3 example exactly: the Runner at tick 0 on the 7×5 map', () => {
+  it('matches the §A.3 example exactly: the Runner at tick 0 on the 7×5 map, default settings', () => {
     const state = createGameState(EXAMPLE_MAP, defaultConfig());
+    // Four Viruses on the one Virus spawn, released 8 ticks apart. At 75% speed tick 0 is a resting tick, so no
+    // Virus moves on it.
+    const virus = (releaseInTicks) => ({ x: 5, y: 3, vulnerable: false, releaseInTicks, movesThisTick: false });
     expect(buildObservation(state, 'runner', defaultConfig(), { lastAction: null })).toEqual({
-      apiVersion: '1.0.0', role: 'runner', tick: 0, maxTicks: 3000, width: 7, height: 5,
+      apiVersion: '1.1.0', role: 'runner', tick: 0, maxTicks: 3000, width: 7, height: 5,
       map: [
         ['WALL', 'WALL', 'WALL', 'WALL', 'WALL', 'WALL', 'WALL'],
         ['WALL', 'FOOD', 'FOOD', 'POWER', 'FOOD', 'FOOD', 'WALL'],
@@ -28,12 +31,13 @@ describe('buildObservation (§A.3)', () => {
         ['WALL', 'FOOD', 'FOOD', 'PATH', 'FOOD', 'FOOD', 'WALL'],
         ['WALL', 'WALL', 'WALL', 'WALL', 'WALL', 'WALL', 'WALL'],
       ],
-      self: { x: 1, y: 1 }, runner: { x: 1, y: 1 },
-      viruses: [{ x: 5, y: 3, vulnerable: false }],
-      spawns: { runner: { x: 1, y: 1 }, viruses: [{ x: 5, y: 3 }] },
+      self: { x: 1, y: 1 }, selfIndex: null, runner: { x: 1, y: 1 },
+      viruses: [virus(0), virus(8), virus(16), virus(24)],
+      spawns: { runner: { x: 1, y: 1 }, viruses: [{ x: 5, y: 3 }, { x: 5, y: 3 }, { x: 5, y: 3 }, { x: 5, y: 3 }] },
       availableMoves: ['DOWN', 'RIGHT'],
       score: 0, remainingLives: 3, foodRemaining: 9,
-      power: { enabled: false, vulnerableTicksRemaining: 0 },
+      power: { enabled: true, vulnerableTicksRemaining: 0 },
+      speed: { runnerPercent: 100, virusPercent: 75, virusReleaseTicks: 8 },
       limits: { decisionTimeoutMs: 50, initTimeoutMs: 2000 },
       lastAction: null,
     });
@@ -54,18 +58,24 @@ describe('buildObservation (§A.3)', () => {
       for (const tile of row) expect(TILES).toContain(tile);
     }
     expect(isPoint(obs.self) && isPoint(obs.runner)).toBe(true);
-    expect(obs.viruses).toHaveLength(1);
-    expect(Object.keys(obs.viruses[0])).toEqual(['x', 'y', 'vulnerable']);
-    expect(typeof obs.viruses[0].vulnerable).toBe('boolean');
+    expect(obs.selfIndex).toBe(role === 'virus' ? 0 : null);
+    expect(obs.viruses).toHaveLength(config.virusCount);
+    for (const v of obs.viruses) {
+      expect(Object.keys(v)).toEqual(['x', 'y', 'vulnerable', 'releaseInTicks', 'movesThisTick']);
+      expect(typeof v.vulnerable).toBe('boolean');
+      expect(isInt(v.releaseInTicks) && v.releaseInTicks >= 0).toBe(true);
+      expect(typeof v.movesThisTick).toBe('boolean');
+    }
     expect(Object.keys(obs.spawns)).toEqual(['runner', 'viruses']);
     expect(isPoint(obs.spawns.runner)).toBe(true);
-    expect(obs.spawns.viruses).toHaveLength(1);
-    expect(isPoint(obs.spawns.viruses[0])).toBe(true);
+    expect(obs.spawns.viruses).toHaveLength(config.virusCount);
+    for (const spawn of obs.spawns.viruses) expect(isPoint(spawn)).toBe(true);
     for (const move of obs.availableMoves) expect(MOVE_ACTIONS).toContain(move);
     expect(isInt(obs.score) && isInt(obs.remainingLives) && isInt(obs.foodRemaining)).toBe(true);
     expect(Object.keys(obs.power)).toEqual(['enabled', 'vulnerableTicksRemaining']);
     expect(typeof obs.power.enabled).toBe('boolean');
     expect(isInt(obs.power.vulnerableTicksRemaining)).toBe(true);
+    expect(obs.speed).toEqual({ runnerPercent: 100, virusPercent: config.virusSpeedPercent, virusReleaseTicks: config.virusReleaseTicks });
     expect(obs.limits).toEqual({ decisionTimeoutMs: config.decisionTimeoutMs, initTimeoutMs: INIT_TIMEOUT_MS });
     expect(obs.lastAction).toEqual({ action: 'UP', source: 'algorithm' });
     expect(obs).not.toHaveProperty('reason');
@@ -82,14 +92,14 @@ describe('buildObservation (§A.3)', () => {
 
   it('describes the deciding agent in self, and both agents for both roles', () => {
     const state = makeState({ rows: EXAMPLE_MAP.rows, runner: [2, 1], virus: [4, 3], runnerSpawn: [1, 1], virusSpawn: [5, 3] });
-    const config = defaultConfig();
+    const config = { ...defaultConfig(), ...ONE_VIRUS };
     const runnerObs = buildObservation(state, 'runner', config);
     const virusObs = buildObservation(state, 'virus', config);
     expect(runnerObs.self).toEqual({ x: 2, y: 1 });
     expect(virusObs.self).toEqual({ x: 4, y: 3 });
     for (const obs of [runnerObs, virusObs]) {
       expect(obs.runner).toEqual({ x: 2, y: 1 });
-      expect(obs.viruses).toEqual([{ x: 4, y: 3, vulnerable: false }]);
+      expect(obs.viruses).toEqual([{ x: 4, y: 3, vulnerable: false, releaseInTicks: 0, movesThisTick: true }]);
       expect(obs.spawns).toEqual({ runner: { x: 1, y: 1 }, viruses: [{ x: 5, y: 3 }] });
     }
     expect(runnerObs.availableMoves).toEqual(['LEFT', 'RIGHT']);

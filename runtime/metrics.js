@@ -1,7 +1,8 @@
 // Execution metrics (AC-31) and the actual tick rate (AC-72).
 //
 // Only `algorithm`-sourced actions count toward the student's metrics (decisions, decision time, invalid moves).
-// Manual moves are counted separately. Frozen ticks are counted nowhere (PRD Reference E).
+// Manual moves are counted separately. Frozen and resting ticks are counted nowhere (PRD Reference E). The Virus
+// metrics add up every Virus of the game: they all run the one Virus program.
 import { FALLBACK_REASONS, TICK_RATE_WINDOW_MS } from '../engine/contract/constants.js';
 
 /** @returns {import('../engine/contract/types.js').AgentMetrics} a fresh, frozen, all-zero metrics object */
@@ -66,7 +67,7 @@ export function createAgentMetrics() {
       } else if (resolved.source === 'manual') {
         m.manualMoves += 1;
       }
-      // frozen: counted nowhere
+      // frozen, resting: counted nowhere
       touch();
     },
     /** @param {import('../engine/contract/types.js').ActionSource} source the blocked move's source */

@@ -3,14 +3,18 @@
 // - Source picker per role: Random (default), a built-in example for that role, or a local .js file through the
 //   "Load .js file…" button (the picker is reset after every read, so the same file can be picked again). Only in
 //   Ready and Ended; otherwise the controls are aria-disabled with the reason.
+// - A help line under the pickers for first-time visitors: what a .js file is for, download buttons for starter
+//   runner.js and virus.js files (commented, random moves: a starting point to edit and load back; available in
+//   every state), and a link to the Algorithm API docs.
 // - Status with a dot and a text label (never colour alone), the file name, size and load time, the error or
 //   fallback message, and the non-blocking role-name warning.
 // - Metrics to 1 decimal place, refreshed about 4 times a second; a Random agent's moves are "random moves"
 //   (decision R-5); the fallback breakdown by reason expands in place; GM manual moves are their own row.
 // Built once; afterwards only text and attributes change, so focus is never lost.
 import { FALLBACK_REASONS, ROLES } from '../../../engine/contract/constants.js';
+import { downloadText } from '../../../browser/files/download.js';
 import { readFromInput, readStudentFile } from '../../../browser/files/read-file.js';
-import { createMetricThrottle, FALLBACK_REASON_LABELS, metricsOf, playersTable } from '../../model/players.js';
+import { createMetricThrottle, FALLBACK_REASON_LABELS, metricsOf, playersTable, starterDownloads } from '../../model/players.js';
 import { el, isUnavailable, panelFrame, setAttr, setClass, setHidden, setText, statusRegion, uid } from '../dom.js';
 import { icon } from '../icons.js';
 
@@ -53,8 +57,45 @@ export function mountPlayers(container, ctx) {
   const tail = el('tbody');
   table.append(head, main, breakdownBody, tail);
   const pickerBlock = el('div', { class: 'pickers', attrs: { role: 'group', 'aria-label': 'Choose the algorithms' } });
-  // The status line sits right under the pickers that cause its messages, above the long table (QA M-02).
-  body.append(pickerBlock, status.el, table);
+  const help = pickersHelp();
+  // The status line sits right under the pickers that cause its messages, above the long table (QA M-02); the help
+  // line follows it.
+  body.append(pickerBlock, status.el, help, table);
+
+  /** "Each role is played by a JavaScript file…": the starter downloads and the docs link, for first-time visitors. */
+  function pickersHelp() {
+    const downloads = starterDownloads(ctx.starters).map((starter) => {
+      const button = el('button', {
+        class: 'btn btn-small btn-download',
+        attrs: { type: 'button', 'aria-label': starter.ariaLabel, title: starter.ariaLabel },
+      }, [icon('download'), el('span', { text: starter.label })]);
+      button.addEventListener('click', () => {
+        const result = downloadText(starter.file, starter.text, { type: 'text/javascript' });
+        status.show(result.ok ? starter.done : result.error.message);
+        ctx.markDirty();
+      });
+      return button;
+    });
+    const docs = el('a', {
+      class: 'help-link',
+      attrs: { href: `${ctx.repositoryUrl}/blob/main/docs/algorithm-api.md`, target: '_blank', rel: 'noopener noreferrer' },
+      on: {
+        click: (event) => {
+          if (ctx.dialogs.docs === null) return;
+          event.preventDefault();
+          ctx.dialogs.docs();
+        },
+      },
+      text: 'Algorithm API docs',
+    });
+    const parts = [el('span', { text: 'Each role is played by a JavaScript file. ' })];
+    if (downloads.length > 0) {
+      parts.push(el('span', { text: 'Download a starter that moves at random: ' }), ...downloads,
+        el('span', { text: '. Edit it, then use “Load .js…” to play your version. ' }));
+    }
+    parts.push(el('span', { text: 'How to write one: ' }), docs, el('span', { text: '.' }));
+    return el('p', { class: 'pickers-help' }, parts);
+  }
 
   /** A row with a header cell and one cell per role; returns { row, header, cells }. */
   function row(parent, label, className = '') {

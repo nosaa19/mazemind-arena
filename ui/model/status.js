@@ -56,7 +56,9 @@ export function gameStatus(view) {
   let lives;
   let food;
   let power;
+  let viruses;
   if (game === null) {
+    viruses = `${formatInteger(settings.virusCount)} · ${formatInteger(settings.virusSpeedPercent)}% speed`;
     const total = countFood(view.workingMap.map);
     tick = `0 / ${maxTicksText(settings.maxTicks)}`;
     score = '0';
@@ -68,8 +70,10 @@ export function gameStatus(view) {
     score = formatInteger(game.score);
     lives = formatInteger(game.lives);
     food = `${formatInteger(game.foodRemaining)} / ${formatInteger(game.foodTotal)}`;
+    const out = game.viruses.filter((v) => v.releaseInTicks === 0).length;
+    viruses = `${formatInteger(out)} of ${formatInteger(game.viruses.length)} out · ${formatInteger(game.virusSpeedPercent)}% speed`;
     if (!game.power.enabled) power = 'Off';
-    else if (game.power.vulnerableTicksRemaining > 0) power = `On — Virus vulnerable, ${formatInteger(game.power.vulnerableTicksRemaining)} ticks left`;
+    else if (game.power.vulnerableTicksRemaining > 0) power = `On — Viruses vulnerable, ${formatInteger(game.power.vulnerableTicksRemaining)} ticks left`;
     else power = 'On';
   }
   const rate = tickRateDisplay(view.tickRate);
@@ -86,6 +90,7 @@ export function gameStatus(view) {
     // The seed is shown as plain digits so it can be copied into the settings as it is (AC-16).
     seed: String(settings.seed),
     power,
+    viruses,
     targetRate: rate.target,
     actualRate: view.lifecycle === 'running' ? rate.actual : null,
   });

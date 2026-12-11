@@ -1,6 +1,7 @@
 // AC-22: each decision gets a fresh copy of the observation, so mutating it affects nothing: not the engine state,
 // not the other agent, not this tick and not the next. Played through the real session on the vm executor.
 import { describe, expect, it } from 'vitest';
+import { ONE_VIRUS } from '../support/configs.js';
 import { createVmTestSession, fileSelection, readAgentFixture } from '../support/vm-executor.js';
 
 /** The same moves as mutate-observation.js (its first available move), without mutating anything. */
@@ -9,7 +10,8 @@ const TWIN = "function decideMove(state) { return state.availableMoves.length > 
 const VIRUS = "function decideMove(state) { var m = state.availableMoves; return m.length === 0 ? 'STAY' : m[state.tick % m.length]; }";
 
 function playGame(runnerText) {
-  const t = createVmTestSession({ config: { maxTicks: 150 } });
+  // One Virus deciding every tick, so the Virus is sent exactly one observation per tick.
+  const t = createVmTestSession({ config: { ...ONE_VIRUS, maxTicks: 150 } });
   t.session.selectAgent('runner', fileSelection('runner.js', runnerText));
   t.session.selectAgent('virus', fileSelection('virus.js', VIRUS));
   t.time.runAll();

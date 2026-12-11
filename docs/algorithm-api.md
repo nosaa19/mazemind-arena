@@ -1,18 +1,20 @@
 # MazeMind Arena algorithm API
 
-**API version:** 1.0.0
+**API version:** 1.1.0
 
 This page is for students writing the algorithm that drives an agent in MazeMind Arena. There are two roles, and each is controlled by one JavaScript file:
 
 - the **Runner**, which collects food;
-- the **Virus**, which chases the Runner.
+- the **Virus**, which chases the Runner. A game has a team of up to four Viruses (four by default). **Every Virus runs its own copy of your `virus.js`**, and `state.selfIndex` tells each copy which Virus it is driving.
+
+The Viruses are slower than the Runner (75% of its speed by default), and they leave their shared spawn one at a time. See "The Virus team".
 
 A Game Master (GM) runs the match in the Control Center and can edit the maze, freeze agents or take manual control while it plays.
 
 Two complete examples ship with the app and can be picked as built-in examples:
 
 - `examples/runner.js`, a nearest-food seeker;
-- `examples/virus.js`, a shortest-path chaser.
+- `examples/virus.js`, a team chaser: each Virus takes a shortest path to the Runner that avoids its teammates, so the team spreads out.
 
 ## Practice only: isolation is best-effort
 
@@ -31,11 +33,13 @@ function decideMove(state) {
 
 Save this as `runner.js`, pick it with the Runner's file picker in the Players panel, and press Start.
 
+Or start from a starter file: the Players panel's help line downloads a commented `runner.js` and `virus.js` that move at random (`examples/starter-runner.js` and `examples/starter-virus.js` in the repository). Edit `decideMove`, then load the file back with **Load .js…**.
+
 ## The file contract
 
 | Rule | Details |
 |---|---|
-| One classic script per role | By convention `runner.js` and `virus.js`. Both roles follow the same contract and get the same observation; `state.role` tells you which one is deciding. |
+| One classic script per role | By convention `runner.js` and `virus.js`. Both roles follow the same contract and get the same observation; `state.role` tells you which one is deciding. Each Virus runs its own copy of `virus.js`, with its own top-level variables; `state.selfIndex` says which Virus it is. |
 | Size | At most 262,144 bytes (256 KB). A larger file is refused before it is read. |
 | No modules | No `import`, `export` or `require`. A static `import` or `export` is a syntax error in a classic script; the message adds the hint "ES modules are not supported". `require` is simply undefined. |
 | `decideMove(state)` | Required, at the top level: a function declaration, or a top-level `const`, `let` or `var` bound to a function. |
@@ -95,7 +99,7 @@ A well-formed move into a Wall or off the grid is **not** a fallback. The agent 
 
 | Field | Type | Meaning |
 |---|---|---|
-| `apiVersion` | string | `"1.0.0"` |
+| `apiVersion` | string | `"1.1.0"` |
 | `role` | `"runner"` or `"virus"` | The role that is deciding. |
 | `tick` | integer ≥ 0 | Ticks completed before this decision. The first decision has `0`. |
 | `maxTicks` | integer or `null` | The tick limit, or `null` when there is none. |
@@ -103,23 +107,25 @@ A well-formed move into a Wall or off the grid is **not** a fallback. The agent 
 | `height` | integer | Map height; fixed for the game. |
 | `map` | `string[height][width]` | `map[y][x]` is `"WALL"`, `"PATH"`, `"FOOD"` or `"POWER"`. Terrain only; the agents are not drawn in it. |
 | `self` | `{x, y}` | The deciding agent's position. |
+| `selfIndex` | integer or `null` | For a Virus, its index in `viruses` (0 for Virus 1, 1 for Virus 2, …). `null` for the Runner. *(1.1.0)* |
 | `runner` | `{x, y}` | The Runner's position. |
-| `viruses` | `Array<{x, y, vulnerable}>` | Exactly one entry in v1, as an array so more can be added later. `vulnerable` is a boolean. |
-| `spawns` | `{runner: {x, y}, viruses: Array<{x, y}>}` | The current spawn cells. |
-| `availableMoves` | `string[]` | The open directions for `self`, always in the order `UP`, `DOWN`, `LEFT`, `RIGHT`. A direction is blocked by a Wall or the grid edge, never by the other agent. `STAY` is never listed and is always allowed. |
+| `viruses` | `Array<{x, y, vulnerable, releaseInTicks, movesThisTick}>` | One entry per Virus, in index order. `vulnerable` is a boolean. `releaseInTicks` is how many ticks until that Virus may leave the spawn (0 once it has been released). `movesThisTick` is `false` when that Virus cannot move on this tick: it has not been released yet, or it is resting because of its speed. *(`releaseInTicks` and `movesThisTick`: 1.1.0)* |
+| `spawns` | `{runner: {x, y}, viruses: Array<{x, y}>}` | The current spawn cells, one Virus entry per Virus. The Viruses share one spawn cell, so every Virus entry is the same. |
+| `availableMoves` | `string[]` | The open directions for `self`, always in the order `UP`, `DOWN`, `LEFT`, `RIGHT`. A direction is blocked by a Wall or the grid edge, never by another agent. `STAY` is never listed and is always allowed. |
 | `score` | integer | The Runner's score. |
 | `remainingLives` | integer | The Runner's lives. |
 | `foodRemaining` | integer | Food plus Power Pellet cells left. |
-| `power` | `{enabled, vulnerableTicksRemaining}` | Whether power pellets are on, and how many ticks the Virus stays vulnerable (0 when it is not). |
+| `power` | `{enabled, vulnerableTicksRemaining}` | Whether power pellets are on, and how many ticks of vulnerability are left (0 when no Virus is vulnerable). |
+| `speed` | `{runnerPercent, virusPercent, virusReleaseTicks}` | The share of ticks on which each role moves (the Runner always 100), and the ticks between one Virus leaving the spawn and the next. For example 100, 75 and 8. *(1.1.0)* |
 | `limits` | `{decisionTimeoutMs, initTimeoutMs}` | For example 50 and 2,000. |
 | `lastAction` | `{action, source}` or `null` | Your own resolved action on the previous tick, with its source (`"algorithm"`, `"fallback"`, `"manual"` or `"frozen"`); `null` on tick 0. |
 | `reason` | `"start"` or `"recovered"` | **Only** in the object passed to `init`. |
 
-Example: the Runner's observation at tick 0 on a 7×5 map, with the default settings.
+Example: the Runner's observation at tick 0 on a 7×5 map, with the default settings. All four Viruses are still on their spawn, and none moves on tick 0: at 75% speed, tick 0 is a resting tick.
 
 ```json
 {
-  "apiVersion": "1.0.0", "role": "runner", "tick": 0, "maxTicks": 3000, "width": 7, "height": 5,
+  "apiVersion": "1.1.0", "role": "runner", "tick": 0, "maxTicks": 3000, "width": 7, "height": 5,
   "map": [
     ["WALL","WALL","WALL","WALL","WALL","WALL","WALL"],
     ["WALL","FOOD","FOOD","POWER","FOOD","FOOD","WALL"],
@@ -127,12 +133,18 @@ Example: the Runner's observation at tick 0 on a 7×5 map, with the default sett
     ["WALL","FOOD","FOOD","PATH","FOOD","FOOD","WALL"],
     ["WALL","WALL","WALL","WALL","WALL","WALL","WALL"]
   ],
-  "self": {"x": 1, "y": 1}, "runner": {"x": 1, "y": 1},
-  "viruses": [{"x": 5, "y": 3, "vulnerable": false}],
-  "spawns": {"runner": {"x": 1, "y": 1}, "viruses": [{"x": 5, "y": 3}]},
+  "self": {"x": 1, "y": 1}, "selfIndex": null, "runner": {"x": 1, "y": 1},
+  "viruses": [
+    {"x": 5, "y": 3, "vulnerable": false, "releaseInTicks": 0, "movesThisTick": false},
+    {"x": 5, "y": 3, "vulnerable": false, "releaseInTicks": 8, "movesThisTick": false},
+    {"x": 5, "y": 3, "vulnerable": false, "releaseInTicks": 16, "movesThisTick": false},
+    {"x": 5, "y": 3, "vulnerable": false, "releaseInTicks": 24, "movesThisTick": false}
+  ],
+  "spawns": {"runner": {"x": 1, "y": 1}, "viruses": [{"x": 5, "y": 3}, {"x": 5, "y": 3}, {"x": 5, "y": 3}, {"x": 5, "y": 3}]},
   "availableMoves": ["DOWN", "RIGHT"],
   "score": 0, "remainingLives": 3, "foodRemaining": 9,
-  "power": {"enabled": false, "vulnerableTicksRemaining": 0},
+  "power": {"enabled": true, "vulnerableTicksRemaining": 0},
+  "speed": {"runnerPercent": 100, "virusPercent": 75, "virusReleaseTicks": 8},
   "limits": {"decisionTimeoutMs": 50, "initTimeoutMs": 2000},
   "lastAction": null
 }
@@ -144,15 +156,15 @@ Example: the Runner's observation at tick 0 on a 7×5 map, with the default sett
 
 ## How a tick is resolved
 
-The game advances in ticks, 8 per second at 1× speed. Both agents decide on the same observation of the same moment, and their moves happen at the same time. **Boundary N** comes after N completed ticks; steps 1 and 2 happen there. For each tick:
+The game advances in ticks, 8 per second at 1× speed. Every agent decides on the same observation of the same moment, and all moves happen at the same time. **Boundary N** comes after N completed ticks; steps 1 and 2 happen there. For each tick:
 
 1. **GM interventions** queued since the last boundary are applied in the order they were issued: maze edits, spawn moves, teleports, freezes and manual control. Each one is checked against the state at that moment.
 2. **Observations** are built from the resulting state.
-3. **Actions are gathered.** A frozen agent does `STAY` (source `frozen`). An agent under GM manual control does the GM's direction (source `manual`). Otherwise the action comes from your algorithm (source `algorithm`) or the fallback (source `fallback`).
-4. **Both agents move at the same time.** A blocked move leaves the agent in place.
-5. **Captures are checked**, and only here. A capture happens when both agents end on the same cell, or when they swapped cells.
-   - If the Virus is vulnerable, the Virus is captured: the Runner scores the capture points, only the Virus returns to its spawn, and the vulnerability ends.
-   - Otherwise the Runner is captured: it loses a life, and both agents return to their spawns.
+3. **Actions are gathered.** A frozen agent does `STAY` (source `frozen`). A Virus that cannot move on this tick (not released yet, or resting for its speed) does `STAY` (source `resting`), and **its `decideMove` is not called**. An agent under GM manual control does the GM's direction (source `manual`). Otherwise the action comes from your algorithm (source `algorithm`) or the fallback (source `fallback`).
+4. **Every agent moves at the same time.** A blocked move leaves the agent in place. Viruses never block each other: several Viruses can share a cell.
+5. **Captures are checked**, and only here. A Virus and the Runner meet when they end on the same cell, or when they swapped cells.
+   - If any Virus that meets the Runner is not vulnerable, the Runner is captured: it loses a life, every agent returns to its spawn, any vulnerability ends, and the Viruses are released one at a time again.
+   - Otherwise every Virus that meets the Runner is vulnerable, and each of them is captured: the Runner scores the capture points for each, only those Viruses return to the spawn, and they stop being vulnerable.
 6. **Food is collected.** If the Runner was not captured, it eats the Food or Power Pellet on its cell.
 7. **The power timer** counts down; then a pellet eaten this tick starts it again (see "Power pellets").
 8. **The tick counter** goes up by one.
@@ -164,9 +176,17 @@ The game advances in ticks, 8 per second at 1× speed. Both agents decide on the
 
 Some consequences of these rules:
 
-- Moves are simultaneous, so walking into the other agent's old cell while it walks into yours is a swap, and counts as a capture.
-- A frozen agent can still capture and be captured.
-- There is exactly one Virus.
+- Moves are simultaneous, so walking into a Virus's old cell while it walks into yours is a swap, and counts as a capture.
+- A frozen agent can still capture and be captured. So can a Virus that is resting or waiting to be released.
+
+### The Virus team
+
+- **How many:** the GM sets the number of Viruses, from 1 to 4 (4 by default). They are numbered from Virus 1 (`selfIndex` 0).
+- **One program, one copy each:** every Virus runs its own copy of the Virus file, with its own top-level variables, its own `init`, its own time budget and its own random stream. The copies run in parallel and cannot talk to each other; to work as a team, give each Virus a different job based on `state.selfIndex`.
+- **Release:** all Viruses start on the map's one Virus spawn. Virus 1 may move at once; each next Virus waits `speed.virusReleaseTicks` more ticks (8 by default, one second at 1×). After the Runner is captured, the release starts again from the next tick. `viruses[i].releaseInTicks` counts down to 0.
+- **Speed:** a Virus moves on `speed.virusPercent` of the ticks (75 by default); the Runner moves on every tick. The moves are spread evenly: tick `t` is a moving tick when `floor((t + 1) × p / 100) > floor(t × p / 100)`. At 75 the Viruses rest on ticks 0, 4, 8, … and move on the other three of every four. All Viruses rest on the same ticks.
+- **Resting ticks:** on a tick when a Virus cannot move, its `decideMove` is not called, so it also does not see that tick's observation. The Runner can see which Viruses will move this tick in `viruses[i].movesThisTick`.
+- **GM controls** (teleport, freeze, manual control) act on one Virus at a time. Only one agent is under manual control at a time. A Virus under manual control still moves only on its moving ticks.
 
 ### When an agent is moved for you
 
@@ -177,24 +197,25 @@ An agent is moved to the **nearest free cell** in two cases:
 
 "Nearest free cell" means:
 
-- the non-Wall cell with the smallest Manhattan distance, ignoring the other agent's cell;
+- the non-Wall cell with the smallest Manhattan distance, skipping the cells of the agents it may not share a cell with (the Runner skips every Virus; a Virus skips the Runner);
 - ties go to the lowest `y`, then the lowest `x`;
-- the Runner is placed first, then the Virus.
+- the Runner is placed first, then the Viruses in index order.
 
 The distance **ignores walls**, so an agent can land in a sealed pocket that it cannot leave. This is allowed. If there is no free cell at all, the edit to that agent's cell is rejected.
 
 ## Power pellets
 
-Power pellets are **off by default**.
+Power pellets are **on by default** (since 1.1.0); the GM can turn them off in Settings.
 
 - **Off:** a Power Pellet is ordinary Food and scores the food points.
-- **On:** eating a pellet scores the pellet points and makes the Virus vulnerable for the configured number of ticks (40 by default). Eating another pellet resets the timer to the full duration.
-- **Catching the vulnerable Virus** scores the capture points and costs the Runner no life. Only the Virus returns to its spawn, and the vulnerability ends.
-- **A pellet eaten in the same tick as that capture** makes the Virus vulnerable again at once.
+- **On:** eating a pellet scores the pellet points and makes **every** Virus vulnerable for the configured number of ticks (40 by default). Eating another pellet resets the timer to the full duration and makes every Virus vulnerable again.
+- **Catching a vulnerable Virus** scores the capture points and costs the Runner no life. Only that Virus returns to the spawn, and it is no longer vulnerable; the others stay vulnerable until the timer runs out. Once no Virus is vulnerable, the power ends.
+- **Being caught by a Virus that is not vulnerable** (for example one that was caught and came back) costs the Runner a life as usual, and ends the power for every Virus.
+- **A pellet eaten in the same tick as a capture** makes every Virus vulnerable again at once.
 
 ## Action sources and fallback reasons
 
-Every resolved action has exactly one source: `algorithm`, `fallback`, `manual` or `frozen`. Only `algorithm` actions count towards your metrics (decisions, decision time and invalid moves). GM manual moves are counted separately. Frozen ticks count nowhere.
+Every resolved action has exactly one source: `algorithm`, `fallback`, `manual`, `frozen` or `resting` (a Virus that cannot move this tick; *1.1.0*). Only `algorithm` actions count towards your metrics (decisions, decision time and invalid moves). GM manual moves are counted separately. Frozen and resting ticks count nowhere. The Virus metrics in the Players panel add up all the Viruses, since they all run your one file.
 
 When your algorithm cannot provide a move, the **fallback** chooses one: a seeded random choice among `availableMoves` (`STAY` if none is open). It is recorded with one of these reasons. The list is complete.
 
@@ -230,7 +251,7 @@ Exceptions and invalid returns never disable an agent.
 
 ## Top-level variables
 
-Your file's **top-level variables** keep their values between calls for the whole game, including across ticks that time out. Use them for anything you want to remember: a plan, a visit count, the previous positions.
+Your file's **top-level variables** keep their values between calls for the whole game, including across ticks that time out. Use them for anything you want to remember: a plan, a visit count, the previous positions. Each Virus has its own copy of them: Virus 2 never sees what Virus 1 stored.
 
 They reset whenever a new context is created:
 
@@ -250,11 +271,11 @@ function decideMove(state) {
 
 `Math.random()`, `crypto.getRandomValues()` and `crypto.randomUUID()` are seeded. With the same game seed, your algorithm makes the same moves after Restart, as long as no decision times out in either run (a timed-out tick uses the fallback, which changes the game).
 
-- **The generator** is `mulberry32-ctr/fmix32@1`: counter-indexed mulberry32 over keys mixed with the murmur3 `fmix32` finalizer. It is part of rules version 1.0.0. It uses only 32-bit integer operations, and turns a uint32 into [0, 1) by dividing by 2^32.
-- **One stream per context:** `runner.student` or `virus.student`. It is seeded from three things:
+- **The generator** is `mulberry32-ctr/fmix32@1`: counter-indexed mulberry32 over keys mixed with the murmur3 `fmix32` finalizer. It is part of rules version 2.0.0. It uses only 32-bit integer operations, and turns a uint32 into [0, 1) by dividing by 2^32.
+- **One stream per context:** `runner.student` for the Runner; `virus.student` for Virus 1, and `virus2.student`, `virus3.student` and `virus4.student` for the others. It is seeded from three things:
   - the game seed;
-  - your role;
-  - the number of contexts already created for your role in this game.
+  - your agent (the Runner, or which Virus);
+  - the number of contexts already created for that agent in this game.
 
   The first context of a game is number 0, a recovered context is number 1, then 2, and so on.
 - **Draws** are taken in the order your code makes them, starting with your top-level code:
@@ -268,7 +289,7 @@ function decideMove(state) {
 - **The only members of `crypto`** are `getRandomValues` and `randomUUID`. There is no `crypto.subtle`.
 - **Before your code is handed over**, these three functions are placeholders that throw "… is not available until the agent has booted". In a normal file you never see this, because your top-level code runs after the seeded versions are installed.
 
-The fallback has its own streams (`runner.fallback`, `virus.fallback`). Each fallback value depends only on the seed, the role and the tick, so your own draws never shift the fallback's.
+The fallback has its own streams (`runner.fallback`, `virus.fallback` for Virus 1, then `virus2.fallback`, `virus3.fallback` and `virus4.fallback`). Each fallback value depends only on the seed, the agent and the tick, so your own draws never shift the fallback's.
 
 ## Time and performance.now()
 
@@ -285,7 +306,7 @@ It can be 1 ms or coarser outside Chrome. Your decision times in the Players pan
 
 `console.log`, `console.info`, `console.warn`, `console.error` and `console.debug` lines are sent to the Event Log as they are produced, so output from a decision that later times out is still shown.
 
-- **Limits:** 5 lines per agent per tick, and 200 characters per line. A cut line is marked as truncated, and the number of dropped lines is reported once per tick.
+- **Limits:** 5 lines per agent per tick, and 200 characters per line. Each Virus is an agent of its own, and its lines are labelled with its number in the Event Log. A cut line is marked as truncated, and the number of dropped lines is reported once per tick.
 - **Formatting:** arguments are joined with spaces.
   - Strings are shown as they are.
   - Other primitives use `String(value)`.
@@ -332,7 +353,7 @@ These were found by the sandbox spike in Chrome 157, Edge 158, Firefox 160 and S
 
 ## Limits and roadmap
 
-- There is exactly **one Virus** and one Runner. `viruses` and `spawns.viruses` are arrays so that more Viruses can be added in a minor version. Multiple Runners would be API version 2.
+- There is one Runner and a team of **one to four Viruses** that share one spawn cell. Separate spawn cells per Virus would need a new map format. Multiple Runners would be API version 2.
 - Line numbers in error messages are your file's own line numbers. An error the browser reports after the end of your file, typically a missing `}`, is shown on your last line.
 - The future server may expose fewer globals than a browser. Use only the guaranteed ones.
 
@@ -362,4 +383,5 @@ The API follows semantic versioning. The version above is also in every observat
 
 ## Changelog
 
+- 1.1.0 — the Virus team (rules 2.0.0): up to four Viruses, each running its own copy of the Virus file; Viruses slower than the Runner and released one at a time. New fields `selfIndex`, `viruses[i].releaseInTicks`, `viruses[i].movesThisTick` and `speed`; new action source `resting`. Power pellets are on by default. `viruses` has one entry per Virus, so read your own Virus as `state.viruses[state.selfIndex]` rather than `state.viruses[0]`.
 - 1.0.0 — initial version

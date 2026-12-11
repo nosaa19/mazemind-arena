@@ -7,7 +7,7 @@
 // so a status that flips Fallback → OK within one second announces nothing. The announcer keeps no timer: the view
 // calls take(now) once per frame.
 import { ANNOUNCE_MIN_INTERVAL_MS, ROLES } from '../../engine/contract/constants.js';
-import { formatCell, roleLabel } from './format.js';
+import { agentLabel, formatCell, roleLabel } from './format.js';
 import { statusLabel } from './players.js';
 import { END_REASON_LABELS } from './status.js';
 
@@ -108,7 +108,10 @@ export function announcementsFromEvents(events) {
   for (const event of events) {
     if (event.category !== 'game') continue;
     if (event.type === 'capture') out.push({ key: `capture:${event.seq}`, text: `Runner caught at ${formatCell(event.payload.at)}.`, state: false });
-    else if (event.type === 'virus_captured') out.push({ key: `capture:${event.seq}`, text: `Virus captured at ${formatCell(event.payload.at)}.`, state: false });
+    else if (event.type === 'virus_captured') {
+      const name = agentLabel('virus', Number.isInteger(event.payload.index) ? event.payload.index : null);
+      out.push({ key: `capture:${event.seq}`, text: `${name} captured at ${formatCell(event.payload.at)}.`, state: false });
+    }
   }
   return out;
 }

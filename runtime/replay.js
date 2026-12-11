@@ -13,18 +13,30 @@ function primitiveOf(entry) {
   switch (entry.type) {
     case 'setCells': return { type: 'setCells', cells: entry.cells };
     case 'setSpawn':
-    case 'teleport':
       return { type: entry.type, role: entry.role, x: entry.x, y: entry.y };
+    case 'teleport':
+      return { type: entry.type, role: entry.role, index: indexOf(entry), x: entry.x, y: entry.y };
     case 'freeze':
     case 'manual':
-      return { type: entry.type, role: entry.role, on: entry.on };
+      return { type: entry.type, role: entry.role, index: indexOf(entry), on: entry.on };
     default:
       throw new TypeError(`replayRecord: unknown intervention type ${String(entry.type)}`);
   }
 }
 
+function indexOf(entry) {
+  return entry.role === 'virus' && Number.isInteger(entry.index) ? entry.index : 0;
+}
+
 function actionAt(tick, offset) {
   return { action: tick[offset], source: tick[offset + 1], reason: tick[offset + 2] };
+}
+
+/** A tick entry's actions: the Runner's triple, then one per Virus. */
+function actionsOf(tick, virusCount) {
+  const viruses = [];
+  for (let i = 0; i < virusCount; i += 1) viruses.push(actionAt(tick, 3 + 3 * i));
+  return { runner: actionAt(tick, 0), viruses };
 }
 
 /**
@@ -62,7 +74,8 @@ export function replayRecord(record) {
         break;
       }
       if (entry.type === 'manualDirection') {
-        outcomes.push(state[entry.role].manual ? applied() : rejected('not_manual'));
+        const agent = entry.role === 'runner' ? state.runner : state.viruses[indexOf(entry)];
+        outcomes.push(agent.manual ? applied() : rejected('not_manual'));
         continue;
       }
       if (entry.type === 'setCells' && entry.origin === 'undo' && entry.cells.length === 0) {
@@ -77,7 +90,7 @@ export function replayRecord(record) {
     }
     if (endReason !== null || boundary >= record.ticks.length) break;
     const tick = record.ticks[boundary];
-    const result = resolveTick(state, { runner: actionAt(tick, 0), virus: actionAt(tick, 3) }, config);
+    const result = resolveTick(state, actionsOf(tick, state.viruses.length), config);
     state = result.state;
     events.push(...result.events);
     endReason = result.endReason;

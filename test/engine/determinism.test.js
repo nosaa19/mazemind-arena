@@ -1,15 +1,16 @@
 // Determinism and the exact engine state (AC-3; data-model §2).
 import { describe, expect, it } from 'vitest';
 import { createGameState, defaultConfig, parseState, serializeState } from '../../engine/index.js';
-import { deepFreeze, STANDARD_TEST_CONFIG } from '../support/configs.js';
+import { deepFreeze, ONE_VIRUS, STANDARD_TEST_CONFIG } from '../support/configs.js';
 import { makeState, mapFrom, playEngineGame } from '../support/engine-game.js';
 
 const EXAMPLE_MAP = deepFreeze(mapFrom(['#######', '#..o..#', '#_###_#', '#.._..#', '#######'], [1, 1], [5, 3]));
+const EXAMPLE_CONFIG = deepFreeze({ ...defaultConfig(), ...ONE_VIRUS });
 
-// The data-model §2 example, byte for byte.
+// The data-model §2 example (one Virus), byte for byte.
 const EXAMPLE_SERIALIZED = '{"tick":0,"map":{"width":7,"height":5,"rows":["#######","#..o..#","#_###_#","#.._..#","#######"]},'
   + '"runner":{"x":1,"y":1,"spawnX":1,"spawnY":1,"frozen":false,"manual":false},'
-  + '"virus":{"x":5,"y":3,"spawnX":5,"spawnY":3,"frozen":false,"manual":false},'
+  + '"viruses":[{"x":5,"y":3,"spawnX":5,"spawnY":3,"frozen":false,"manual":false,"vulnerable":false,"releaseTick":0}],'
   + '"score":0,"lives":3,"powerTicks":0,'
   + '"counters":{"runnerInvalidMoves":0,"virusInvalidMoves":0,"runnerCaught":0,"virusCaught":0,"foodCollected":0,"pelletsCollected":0}}';
 
@@ -20,14 +21,15 @@ const EXAMPLE_SERIALIZED = '{"tick":0,"map":{"width":7,"height":5,"rows":["#####
  */
 function scriptedInterventions(boundary, state) {
   switch (boundary) {
-    case 40: return [{ type: 'setCells', cells: [[state.runner.x, state.runner.y, 'WALL'], [state.virus.x, state.virus.y, 'WALL']] }];
-    case 90: return [{ type: 'teleport', role: 'runner', x: 1, y: 1 }, { type: 'teleport', role: 'virus', x: 1, y: 1 }];
+    case 40: return [{ type: 'setCells', cells: [[state.runner.x, state.runner.y, 'WALL'], [state.viruses[0].x, state.viruses[0].y, 'WALL']] }];
+    case 90: return [{ type: 'teleport', role: 'runner', x: 1, y: 1 }, { type: 'teleport', role: 'virus', x: 1, y: 1 },
+      { type: 'teleport', role: 'virus', index: 2, x: 19, y: 1 }];
     case 150: return [{ type: 'freeze', role: 'virus', on: true }];
     case 190: return [{ type: 'freeze', role: 'virus', on: false }];
     case 250: return [{ type: 'manual', role: 'runner', on: true }, { type: 'manualDirection', role: 'runner', action: 'LEFT' }];
     case 262: return [{ type: 'manualDirection', role: 'runner', action: 'UP' }];
-    case 275: return [{ type: 'manual', role: 'virus', on: true }, { type: 'manualDirection', role: 'virus', action: 'DOWN' }];
-    case 300: return [{ type: 'manual', role: 'virus', on: false }];
+    case 275: return [{ type: 'manual', role: 'virus', index: 3, on: true }, { type: 'manualDirection', role: 'virus', index: 3, action: 'DOWN' }];
+    case 300: return [{ type: 'manual', role: 'virus', index: 3, on: false }];
     case 320: return [{ type: 'setSpawn', role: 'runner', x: 1, y: 19 }, { type: 'setSpawn', role: 'virus', x: 1, y: 19 }];
     case 400: return [{ type: 'setCells', cells: [[9, 10, 'WALL'], [11, 10, 'WALL'], [10, 10, 'WALL'], [3, 3, 'FOOD']] }];
     default: return undefined;
@@ -63,7 +65,9 @@ describe('AC-3(a): same inputs give byte-identical state and identical events', 
     const statuses = run.outcomes.map((o) => [o.status, o.reason]);
     expect(statuses).toContainEqual(['rejected', 'occupied']);
     expect(statuses).toContainEqual(['rejected', 'other_spawn']);
-    expect(run.ticks.some((t) => t.virus.source === 'frozen')).toBe(true);
+    expect(run.ticks.some((t) => t.viruses[0].source === 'frozen')).toBe(true);
+    expect(run.ticks.some((t) => t.viruses[3].source === 'manual')).toBe(true);
+    expect(run.ticks.some((t) => t.viruses.some((v) => v.source === 'resting'))).toBe(true);
     expect(run.ticks.some((t) => t.runner.source === 'manual' && t.runner.action === 'UP')).toBe(true);
   });
 
@@ -83,7 +87,8 @@ describe('AC-3(a): same inputs give byte-identical state and identical events', 
 describe('AC-3(b): a different seed gives a different fallback sequence', () => {
   it('changes the actions chosen by the fallback', () => {
     const { map, config, seed } = STANDARD_TEST_CONFIG;
-    const actionsOf = (s) => playEngineGame({ map, config, seed: s, maxTicks: 200 }).ticks.map((t) => `${t.runner.action}/${t.virus.action}`);
+    const actionsOf = (s) => playEngineGame({ map, config, seed: s, maxTicks: 200 }).ticks
+      .map((t) => `${t.runner.action}/${t.viruses.map((v) => v.action).join(',')}`);
     const base = actionsOf(seed);
     expect(actionsOf(seed + 1)).not.toEqual(base);
     expect(actionsOf(0)).not.toEqual(base);
@@ -94,7 +99,7 @@ describe('AC-3(b): a different seed gives a different fallback sequence', () => 
 
 describe('AC-3(c): the canonical serializer', () => {
   it('matches the data-model §2 example byte for byte', () => {
-    expect(serializeState(createGameState(EXAMPLE_MAP, defaultConfig()))).toBe(EXAMPLE_SERIALIZED);
+    expect(serializeState(createGameState(EXAMPLE_MAP, EXAMPLE_CONFIG))).toBe(EXAMPLE_SERIALIZED);
   });
 
   it('round-trips: serializeState(parseState(s)) === s, for states across a whole game', () => {
@@ -115,10 +120,10 @@ describe('AC-3(c): the canonical serializer', () => {
   });
 
   it('writes exactly the AC-3 fields in a fixed order, whatever the input key order or extra keys', () => {
-    const state = createGameState(EXAMPLE_MAP, defaultConfig());
+    const state = createGameState(EXAMPLE_MAP, EXAMPLE_CONFIG);
     const shuffled = {
       counters: { ...state.counters }, powerTicks: 0, lives: 3, score: 0, extra: 'not state',
-      virus: { manual: false, frozen: false, spawnY: 3, spawnX: 5, y: 3, x: 5 },
+      viruses: [{ releaseTick: 0, vulnerable: false, manual: false, frozen: false, spawnY: 3, spawnX: 5, y: 3, x: 5, extra: 1 }],
       runner: { manual: false, frozen: false, spawnY: 1, spawnX: 1, y: 1, x: 1, lastAction: 'UP' },
       map: { rows: state.map.rows, height: 5, width: 7 }, tick: 0,
     };
@@ -132,9 +137,9 @@ describe('AC-3(c): the canonical serializer', () => {
     ['a missing field', (s) => { delete s.lives; }],
     ['an undefined counter', (s) => { s.counters.foodCollected = undefined; }],
     ['a numeric string', (s) => { s.runner.x = '1'; }],
-    ['a non-boolean flag', (s) => { s.virus.frozen = 0; }],
+    ['a non-boolean flag', (s) => { s.viruses[0].frozen = 0; }],
     ['a non-string row', (s) => { s.map.rows[0] = 7; }],
-    ['a missing agent', (s) => { delete s.virus; }],
+    ['a missing agent', (s) => { delete s.viruses[0]; }],
   ])('throws TypeError for %s (a programming error)', (_label, corrupt) => {
     const state = structuredClone(createGameState(EXAMPLE_MAP, defaultConfig()));
     corrupt(state);
@@ -156,7 +161,10 @@ describe('createGameState (AC-3)', () => {
       tick: 0,
       map: { width: 7, height: 5, rows: EXAMPLE_MAP.rows },
       runner: { x: 1, y: 1, spawnX: 1, spawnY: 1, frozen: false, manual: false },
-      virus: { x: 5, y: 3, spawnX: 5, spawnY: 3, frozen: false, manual: false },
+      // The default team: 4 Viruses on the one Virus spawn, released 8 ticks apart.
+      viruses: [0, 8, 16, 24].map((releaseTick) => ({
+        x: 5, y: 3, spawnX: 5, spawnY: 3, frozen: false, manual: false, vulnerable: false, releaseTick,
+      })),
       score: 0,
       lives: 7,
       powerTicks: 0,
@@ -166,7 +174,7 @@ describe('createGameState (AC-3)', () => {
 
   it('holds no name, spawns object or config: only the AC-3 fields', () => {
     const state = createGameState(EXAMPLE_MAP, defaultConfig());
-    expect(Object.keys(state)).toEqual(['tick', 'map', 'runner', 'virus', 'score', 'lives', 'powerTicks', 'counters']);
+    expect(Object.keys(state)).toEqual(['tick', 'map', 'runner', 'viruses', 'score', 'lives', 'powerTicks', 'counters']);
     expect(Object.keys(state.map)).toEqual(['width', 'height', 'rows']);
   });
 

@@ -2,14 +2,19 @@
 // AC-50 to AC-52). The runtime turns GM commands into these primitives at apply time (fill and undo become
 // setCells); the engine validates each one against the state at that moment.
 //
-// Expected rejections are outcomes, never exceptions. A malformed primitive (unknown type, role or tile, or a
-// non-integer coordinate) is a programming error and throws TypeError: the runtime validates input first.
-// A rejected primitive returns the input state object unchanged.
-import { ROLES, TILES, TILE_TO_CHAR } from '../contract/constants.js';
+// Expected rejections are outcomes, never exceptions. A malformed primitive (unknown type, role or tile, a
+// non-integer coordinate, or a Virus index the game does not have) is a programming error and throws TypeError:
+// the runtime validates input first. A rejected primitive returns the input state object unchanged.
+//
+// Several Viruses (rules 2.0.0): teleport, freeze and manual act on one agent, `{role, index}`, where `index` picks
+// the Virus (0 when omitted; always 0 for the Runner). The Viruses share one spawn, so a Virus spawn move moves it
+// for all of them. Viruses may share a cell with each other, never with the Runner.
+import { TILES, TILE_TO_CHAR } from '../contract/constants.js';
 import { nearestFreeCell } from './displacement.js';
 import { charAt, charToTile, copyPoint, inBounds, isOpen, WALL_CHAR, withChar } from './map.js';
-import { agentOf } from './observation.js';
-import { cloneState, otherRole } from './state.js';
+import { cloneState } from './state.js';
+
+const otherRole = (role) => (role === 'runner' ? 'virus' : 'runner');
 
 /**
  * Applies one primitive at boundary `state.tick`. Engine events carry `phase: "boundary"` and an
@@ -72,7 +77,7 @@ export function editMap(map, prim) {
 function applySetCells(state, prim) {
   const spawnCells = [
     { x: state.runner.spawnX, y: state.runner.spawnY },
-    { x: state.virus.spawnX, y: state.virus.spawnY },
+    { x: state.viruses[0].spawnX, y: state.viruses[0].spawnY },
   ];
   const painted = paintCells(state.map, prim.cells, spawnCells);
   let appliedCells = painted.appliedCells;
@@ -83,20 +88,23 @@ function applySetCells(state, prim) {
   next.map.rows = painted.rows;
   const events = boundaryEvents(state.tick);
 
-  // One displacement pass: the Runner first, then the Virus, each avoiding the other's cell after its move.
-  for (const role of ROLES) {
-    const self = next[role];
+  // One displacement pass: the Runner first (avoiding every Virus), then the Viruses in index order (avoiding the
+  // Runner), each against the positions after the moves before it.
+  const agents = [{ role: 'runner', index: null, self: next.runner }]
+    .concat(next.viruses.map((v, index) => ({ role: 'virus', index, self: v })));
+  for (const { role, index, self } of agents) {
     if (charAt(next.map, self.x, self.y) !== WALL_CHAR) continue;
-    const other = next[otherRole(role)];
-    const to = nearestFreeCell(next.map, self, other);
+    const avoid = role === 'runner' ? next.viruses : [next.runner];
+    const to = nearestFreeCell(next.map, self, avoid);
     if (to === null) {
       // No free cell anywhere: revert only this agent's own cell to its tile before the primitive.
       next.map.rows = withChar(next.map.rows, self.x, self.y, state.map.rows[self.y][self.x]);
       appliedCells = appliedCells.filter(([x, y]) => x !== self.x || y !== self.y);
-      rejectedCells.push([self.x, self.y, 'no_free_cell']);
+      if (!rejectedCells.some(([x, y]) => x === self.x && y === self.y)) rejectedCells.push([self.x, self.y, 'no_free_cell']);
       continue;
     }
-    events.push('displaced', role, { from: { x: self.x, y: self.y }, to: { x: to.x, y: to.y }, cause: 'edit' });
+    const data = { from: { x: self.x, y: self.y }, to: { x: to.x, y: to.y }, cause: 'edit' };
+    events.push('displaced', role, index === null ? data : { index, ...data });
     self.x = to.x;
     self.y = to.y;
   }
@@ -109,49 +117,61 @@ function applySetSpawn(state, prim) {
   const { role, x, y } = prim;
   assertRole(role);
   assertCoordinates(x, y);
-  const other = agentOf(state, otherRole(role));
+  const other = otherRole(role) === 'runner' ? state.runner : state.viruses[0];
   const reason = spawnRejection(state.map, x, y, { x: other.spawnX, y: other.spawnY });
   if (reason !== null) return unchanged(state, rejected(reason, []));
-  // Moves the spawn only; the agent stays where it is until its next return to spawn (AC-39).
+  // Moves the spawn only; the agents stay where they are until their next return to spawn (AC-39). The Viruses
+  // share one spawn, so it moves for all of them.
   const next = cloneState(state);
-  next[role].spawnX = x;
-  next[role].spawnY = y;
+  for (const agent of role === 'runner' ? [next.runner] : next.viruses) {
+    agent.spawnX = x;
+    agent.spawnY = y;
+  }
   return { state: next, outcome: applied([], []), events: [] };
 }
 
 function applyTeleport(state, prim) {
   const { role, x, y } = prim;
-  assertRole(role);
+  const index = agentIndex(state, prim);
   assertCoordinates(x, y);
-  const self = agentOf(state, role);
-  const other = agentOf(state, otherRole(role));
+  const self = role === 'runner' ? state.runner : state.viruses[index];
+  // The Runner may not land on any Virus, and a Virus not on the Runner; Viruses may share a cell.
+  const others = role === 'runner' ? state.viruses : [state.runner];
   let reason = null;
   if (!inBounds(state.map, x, y)) reason = 'out_of_bounds';
   else if (!isOpen(state.map, x, y)) reason = 'wall';
-  else if (other.x === x && other.y === y) reason = 'occupied';
+  else if (others.some((o) => o.x === x && o.y === y)) reason = 'occupied';
   if (reason !== null) return unchanged(state, rejected(reason, []));
   // A teleport never collects food (AC-50); the Runner collects only by ending a tick on the cell.
   const next = cloneState(state);
-  next[role].x = x;
-  next[role].y = y;
+  const moved = role === 'runner' ? next.runner : next.viruses[index];
+  moved.x = x;
+  moved.y = y;
   const events = boundaryEvents(state.tick);
-  events.push('teleported', role, { from: { x: self.x, y: self.y }, to: { x, y } });
+  const data = { from: { x: self.x, y: self.y }, to: { x, y } };
+  events.push('teleported', role, role === 'runner' ? data : { index, ...data });
   return { state: next, outcome: applied([], []), events: events.list };
 }
 
 function applyFlag(state, prim, flag) {
   const { role, on } = prim;
-  assertRole(role);
+  const index = agentIndex(state, prim);
   if (typeof on !== 'boolean') throw new TypeError(`${prim.type}.on must be a boolean`);
   const next = cloneState(state);
-  next[role][flag] = on;
+  const target = role === 'runner' ? next.runner : next.viruses[index];
+  target[flag] = on;
   if (flag === 'frozen') return { state: next, outcome: applied([], []), events: [] };
-  // Only one agent is under manual control at a time: turning it on for one turns it off for the other.
-  const other = next[otherRole(role)];
-  const otherTurnedOff = on && other.manual;
-  if (on) other.manual = false;
+  // Only one agent is under manual control at a time: turning it on for one turns it off for every other agent.
+  let otherTurnedOff = false;
+  if (on) {
+    for (const agent of [next.runner, ...next.viruses]) {
+      if (agent === target || !agent.manual) continue;
+      agent.manual = false;
+      otherTurnedOff = true;
+    }
+  }
   const events = boundaryEvents(state.tick);
-  events.push('manual', role, { on, otherTurnedOff });
+  events.push('manual', role, role === 'runner' ? { on, otherTurnedOff } : { index, on, otherTurnedOff });
   return { state: next, outcome: applied([], []), events: events.list };
 }
 
@@ -228,6 +248,20 @@ function assertPrimitiveObject(prim) {
 
 function assertRole(role) {
   if (role !== 'runner' && role !== 'virus') throw new TypeError(`Unknown role: ${String(role)}`);
+}
+
+/** The agent's index: 0 for the Runner; for a Virus, `prim.index` (0 when omitted), which must exist. */
+function agentIndex(state, prim) {
+  assertRole(prim.role);
+  const index = prim.index === undefined ? 0 : prim.index;
+  if (prim.role === 'runner') {
+    if (index !== 0) throw new TypeError(`The Runner has no index ${String(prim.index)}`);
+    return 0;
+  }
+  if (!Number.isInteger(index) || index < 0 || index >= state.viruses.length) {
+    throw new TypeError(`No Virus at index ${String(prim.index)} (this game has ${state.viruses.length})`);
+  }
+  return index;
 }
 
 function assertCoordinates(x, y) {

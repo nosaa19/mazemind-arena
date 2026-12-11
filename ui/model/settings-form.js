@@ -13,6 +13,9 @@ const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 export const SETTINGS_FIELD_LABELS = Object.freeze({
   initialLives: 'Initial lives',
   maxTicks: 'Maximum ticks',
+  virusCount: 'Number of Viruses',
+  virusSpeedPercent: 'Virus speed (% of the Runner)',
+  virusReleaseTicks: 'Virus release interval (ticks)',
   foodPoints: 'Food points',
   powerPelletsEnabled: 'Power pellets',
   pelletPoints: 'Pellet points',
