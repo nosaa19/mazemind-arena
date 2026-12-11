@@ -140,6 +140,28 @@ export function playerColumn(role, agent, metrics = agent.metrics) {
 }
 
 /**
+ * The starter files a visitor can download (a commented file that makes random moves), one per role in Runner,
+ * Virus order: the file name to save, the button text and its accessible name, and the status message after a
+ * download. Starters whose source could not be read are left out.
+ * @param {ReadonlyArray<{ role: string, file: string, text: string | null | undefined }>} starters
+ * @returns {ReadonlyArray<{ role: string, file: string, text: string, label: string, ariaLabel: string, done: string }>}
+ */
+export function starterDownloads(starters) {
+  const order = ['runner', 'virus'];
+  return Object.freeze(starters
+    .filter((s) => typeof s.text === 'string' && s.text.length > 0 && order.includes(s.role))
+    .sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role))
+    .map((s) => Object.freeze({
+      role: s.role,
+      file: s.file,
+      text: s.text,
+      label: s.file,
+      ariaLabel: `Download a starter ${roleLabel(s.role)} file, ${s.file} (random moves)`,
+      done: `Downloaded ${s.file}: a ${roleLabel(s.role)} that moves at random. Edit decideMove, then use “Load .js…” to play your version.`,
+    })));
+}
+
+/**
  * Both columns, with metrics from an optional throttle.
  * @param {import('../../engine/contract/types.js').SessionView} view
  * @param {{ runner: import('../../engine/contract/types.js').AgentMetrics, virus: import('../../engine/contract/types.js').AgentMetrics }} [metrics]

@@ -33,6 +33,8 @@ function decideMove(state) {
 
 Save this as `runner.js`, pick it with the Runner's file picker in the Players panel, and press Start.
 
+Or start from a starter file: the Players panel's help line downloads a commented `runner.js` and `virus.js` that move at random (`examples/starter-runner.js` and `examples/starter-virus.js` in the repository). Edit `decideMove`, then load the file back with **Load .js…**.
+
 ## The file contract
 
 | Rule | Details |

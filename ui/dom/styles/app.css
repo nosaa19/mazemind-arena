@@ -742,6 +742,31 @@ a {
   font-size: 11px;
 }
 
+/* The help line under the pickers: what the .js files are for, with the example downloads inline. */
+.pickers-help {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.pickers-help .btn-download {
+  display: inline-flex;
+  margin: 0 2px;
+  padding: 0 5px;
+  font-size: 11px;
+  vertical-align: baseline;
+}
+
+.pickers-help .btn-download .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.help-link {
+  color: var(--accent);
+}
+
 .status-dot {
   display: inline-block;
   width: 9px;

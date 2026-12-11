@@ -100,6 +100,7 @@ feature's Phase 4. How to run these cases, record a run, and add, change or reti
 | 7 | Create a file over 256 KB in a temporary folder (for example `node -e "require('fs').writeFileSync(require('os').tmpdir()+'/big.js','function decideMove(){return \"STAY\"}\n//'+'x'.repeat(262200))"`) and load it. **Expected:** rejected at once, with no "Loading" phase. The size message ("… an algorithm can be at most 256 KB (262,144 bytes).") appears right under the Load buttons and is visible without scrolling (QA-F1). | auto |
 | 8 | Press **Load .js…** and cancel the picker. **Expected:** nothing changes. | auto (Cancel is simulated by supplying no file) |
 | 9 | Set both agents back to Random. **Expected:** "Random (default)" for both. | auto |
+| 10 | **Getting started:** under the pickers, read the help line, then click **runner.js** and **virus.js**. **Expected:** the line says each role is played by a JavaScript file and links the Algorithm API docs (the link opens the in-app docs); each button downloads a commented starter that moves at random, identical to `examples/starter-<file>`, with a message to edit it and load it back. Loading the downloaded `runner.js` with **Load .js…** gives OK. | auto |
 
 ## QA-PLAYERS-01 — Players table and Game Status
 
@@ -406,4 +407,5 @@ Run whenever `runtime/sandbox/harness.js` changes, and on release. Follow `spike
 | 2026-12-05 | Owner answers: OQ-1 (a), AC-52 reworded; OQ-2 (a), AC-72 documented; QA-3 (b), the vulnerable Virus sprite is adjusted before merge. QA-INTERVENE-01 step 6 states the repeat-key rule. |
 | 2026-12-05 | QA-3: the vulnerable Virus was redesigned (`drawVirus` in `ui/dom/render/sprites.js`, unit tests in `test/ui/sprites.test.js`). QA-RENDER-01 step 4 describes the new look. |
 | 2026-12-05 | Added the *hosted* target (the deployed site) for QA-SANDBOX-02 and QA-BOOT-01. |
+| 2026-12-12 | QA-LOAD-01 step 10: the random-move starter downloads under the pickers. |
 | 2026-12-12 | The Virus team (rules 2.0.0): added QA-TEAM-01; QA-SANDBOX-01 step 10 expects 3 terminations per Virus; QA-RENDER-01 steps 2 to 4 and QA-INTERVENE-01 steps 3, 5 and 7 act on the Virus picked in GM Controls (Virus 1 by default). The example Virus is now "Team chaser (example)" (same id). |

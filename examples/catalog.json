@@ -2,5 +2,9 @@
   "examples": [
     { "id": "runner-nearest-food", "role": "runner", "name": "Nearest-food seeker (example)", "file": "runner.js" },
     { "id": "virus-shortest-path", "role": "virus", "name": "Team chaser (example)", "file": "virus.js" }
+  ],
+  "starters": [
+    { "role": "runner", "file": "starter-runner.js", "download": "runner.js" },
+    { "role": "virus", "file": "starter-virus.js", "download": "virus.js" }
   ]
 }

@@ -1,10 +1,11 @@
 // FE-5: the Players panel — status labels, metrics to 1 dp, fallback breakdown, manual moves, role-name warning,
 // 4 Hz refresh (AC-30, AC-31; Reference E; decision R-5).
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AGENT_STATUSES, METRIC_REFRESH_HZ } from '../../engine/contract/constants.js';
 import {
   createMetricThrottle, fallbackSummary, metricsOf, playerColumn, playersTable, roleNameWarning, STATUS_LABELS,
-  statusLabel, statusLabelsComplete,
+  starterDownloads, statusLabel, statusLabelsComplete,
 } from '../../ui/model/players.js';
 import { createTestSession } from '../support/fake-time.js';
 import { agentView, emptyMetrics, FILE_SELECTION, makeView } from './fixtures.js';
@@ -89,6 +90,26 @@ describe('name, source, size and load time (AC-30)', () => {
   it('passes the error message through (with the ES-module hint the runtime adds)', () => {
     const column = playerColumn('runner', agentView({ status: 'error', reason: 'load_error', message: 'Syntax error on line 1. ES modules are not supported', selection: FILE_SELECTION }));
     expect(column).toMatchObject({ statusLabel: 'Error', reason: 'load_error', message: 'Syntax error on line 1. ES modules are not supported' });
+  });
+});
+
+describe('starter downloads (getting started)', () => {
+  it('offers each readable starter once, Runner first, with its file name and what to do next', () => {
+    const downloads = starterDownloads([
+      { role: 'virus', file: 'virus.js', text: 'function decideMove() { return "STAY"; }' },
+      { role: 'runner', file: 'runner.js', text: 'function decideMove() { return "UP"; }' },
+      { role: 'runner', file: 'x.js', text: undefined },
+    ]);
+    expect(downloads.map((d) => [d.role, d.file, d.label])).toEqual([['runner', 'runner.js', 'runner.js'], ['virus', 'virus.js', 'virus.js']]);
+    expect(downloads[0].ariaLabel).toBe('Download a starter Runner file, runner.js (random moves)');
+    expect(downloads[1].done).toBe('Downloaded virus.js: a Virus that moves at random. Edit decideMove, then use “Load .js…” to play your version.');
+    expect(downloads[0].text).toContain('decideMove');
+  });
+
+  it('covers the two starters in the catalog, saved as runner.js and virus.js', () => {
+    const catalog = JSON.parse(readFileSync(new URL('../../examples/catalog.json', import.meta.url), 'utf8')).starters;
+    const starters = catalog.map((s) => ({ role: s.role, file: s.download, text: readFileSync(new URL(`../../examples/${s.file}`, import.meta.url), 'utf8') }));
+    expect(starterDownloads(starters).map((d) => d.file)).toEqual(['runner.js', 'virus.js']);
   });
 });
 

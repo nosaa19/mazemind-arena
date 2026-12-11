@@ -49,6 +49,9 @@ Each role is **one plain JavaScript file** (`runner.js` or `virus.js`) that defi
 returning `"UP"`, `"DOWN"`, `"LEFT"`, `"RIGHT"` or `"STAY"`. Top-level variables persist for the whole game, and an
 optional `init(state)` runs before the first move. No `import`/`require`, at most 256 KB.
 
+- Starter files that move at random, with comments on `decideMove` and `state`:
+  [`examples/starter-runner.js`](examples/starter-runner.js) and [`examples/starter-virus.js`](examples/starter-virus.js).
+  The app's Players panel offers them as `runner.js` and `virus.js` downloads.
 - Student API and observation schema: [`docs/algorithm-api.md`](docs/algorithm-api.md)
 - Map file format: [`docs/map-format.md`](docs/map-format.md)
 
