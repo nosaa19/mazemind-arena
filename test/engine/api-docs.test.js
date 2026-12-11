@@ -53,9 +53,9 @@ describe('docs/algorithm-api.md (AC-32)', () => {
     ]));
   });
 
-  it('starts the changelog with the initial version', () => {
+  it('starts the changelog with the current version and ends it with the initial version', () => {
     const entries = section('Changelog').split('\n').filter((line) => line.startsWith('- '));
-    expect(entries[0]).toBe(`- ${API_VERSION} — initial version`);
+    expect(entries[0].startsWith(`- ${API_VERSION} — `)).toBe(true);
     expect(entries.at(-1)).toBe('- 1.0.0 — initial version');
   });
 
@@ -89,7 +89,8 @@ describe('docs/algorithm-api.md (AC-32)', () => {
     expect(section('The file contract')).toContain(`${MAX_STUDENT_FILE_BYTES.toLocaleString('en-US')} bytes`);
     expect(section('The file contract')).toContain('ES modules are not supported');
     expect(section('Console output')).toContain(`${CONSOLE_LINES_PER_TICK} lines per agent per tick, and ${CONSOLE_CHARS_PER_LINE} characters per line`);
-    expect(section('Limits and roadmap')).toMatch(/exactly \*\*one Virus\*\*[\s\S]*Multiple Runners would be API version 2/);
+    expect(section('Limits and roadmap')).toMatch(/\*\*one to four Viruses\*\*[\s\S]*Multiple Runners would be API version 2/);
+    expect(section('How a tick is resolved')).toMatch(/### The Virus team[\s\S]*`speed\.virusReleaseTicks`[\s\S]*`speed\.virusPercent`/);
     expect(section('Versioning')).toMatch(/\*\*Major:\*\*[\s\S]*\*\*Minor:\*\* adding a field/);
   });
 

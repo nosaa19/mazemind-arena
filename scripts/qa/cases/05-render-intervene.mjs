@@ -57,7 +57,10 @@ async function render(ctx) {
   const rManual = await pix(p, await cellClip(app, ...pos.runner));
   await ctx.clip(p, 'manual', { ...(await cellClip(app, ...pos.runner, 1.5)), scale: 3 });
   const pl3 = await app.players();
-  ctx.ok('3', vBefore !== vFrozen && rBefore !== rManual && pl3.Status[1] === 'Frozen' && pl3.Status[0] === 'Manual', `Virus sprite changed when frozen=${vBefore !== vFrozen}; Runner sprite changed under manual control=${rBefore !== rManual}; Players ${pl3.Status.join(' / ')}`);
+  // Freeze acts on the Virus picked in GM Controls (Virus 1). The Players column sums up the team, so it reads Frozen
+  // only when every Virus is frozen; the picked Virus's button says Unfreeze.
+  const unfreeze3 = (await app.agentLabel('virus', 'freeze')).label === 'Unfreeze';
+  ctx.ok('3', vBefore !== vFrozen && rBefore !== rManual && unfreeze3 && pl3.Status[0] === 'Manual', `Virus sprite changed when frozen=${vBefore !== vFrozen}; Runner sprite changed under manual control=${rBefore !== rManual}; Virus 1 button "Unfreeze"=${unfreeze3}; Players ${pl3.Status.join(' / ')}`);
   // 4 power pellets on: steer the Runner (one Step per move) to the nearest pellet
   await app.btn('Stop', '#panel-gm-controls'); await app.confirm(); await sleep(200);
   await app.settings({ powerPelletsEnabled: true });

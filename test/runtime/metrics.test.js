@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { FALLBACK_REASONS } from '../../engine/index.js';
 import { averageDecisionMs, createAgentMetrics, createTickRate, emptyMetrics } from '../../runtime/metrics.js';
+import { ONE_VIRUS } from '../support/configs.js';
 import { createTestSession } from '../support/fake-time.js';
 
 const algo = (action = 'UP') => ({ action, source: 'algorithm', reason: null });
@@ -117,7 +118,7 @@ describe('actual tick rate over the last 5 s (AC-72)', () => {
 
 describe('metrics through a session game', () => {
   it('count the Runner\'s algorithm decisions and the random Virus\'s fallbacks, and reset on Restart', () => {
-    const t = createTestSession({ config: { maxTicks: null, initialLives: 9 } });
+    const t = createTestSession({ config: { ...ONE_VIRUS, maxTicks: null, initialLives: 9 } });
     t.session.selectAgent('runner', { kind: 'file', name: 'r.js', size: 20, text: 'fake:reply-after:3', sha256: 'b'.repeat(64) });
     t.time.runAll();
     expect(t.session.start()).toEqual({ ok: true });

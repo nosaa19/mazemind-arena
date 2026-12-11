@@ -5,6 +5,13 @@
 import { readFileSync } from 'node:fs';
 import { defaultConfig, parseMapFile } from '../../engine/index.js';
 
+/**
+ * The one-Virus rules of rules 1.0.0: a single Virus, as fast as the Runner, released at once. Engine tests of the
+ * per-agent rules (movement, capture, power, interventions) spread it over their config; the Virus-team rules
+ * have their own tests (test/engine/virus-team.test.js).
+ */
+export const ONE_VIRUS = Object.freeze({ virusCount: 1, virusSpeedPercent: 100, virusReleaseTicks: 0 });
+
 /** The fixed seed committed for tests (test-strategy §2). */
 export const TEST_SEED = 20261121;
 

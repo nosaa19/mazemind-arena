@@ -16,8 +16,8 @@
 // first row. Only a filter change rebuilds the rows, in O(kept events). The view windows rows with rowAt().
 import { EVENT_STORE_LIMIT, LOG_CATEGORIES, MAX_CONSECUTIVE_TERMINATIONS } from '../../engine/contract/constants.js';
 import {
-  capitalize, formatBytes, formatCell, formatDecimal, formatInteger, formatMs, formatTick, plural, quoted, roleLabel,
-  speedLabel, tileLabel,
+  agentLabel, capitalize, formatBytes, formatCell, formatDecimal, formatInteger, formatMs, formatTick, plural, quoted,
+  roleLabel, speedLabel, tileLabel,
 } from './format.js';
 import { settingValueText, SETTINGS_FIELD_LABELS } from './settings-form.js';
 import { END_REASON_LABELS } from './status.js';
@@ -109,16 +109,23 @@ function settingsText(p) {
 }
 
 function algorithmText(p) {
-  const who = roleLabel(p.role);
-  if (p.kind === 'random') return `${who} algorithm: Random (default)`;
+  const role = roleLabel(p.role);
+  if (p.kind === 'random') return `${role} algorithm: Random (default)`;
   const source = hasOwn(SOURCE_LABELS, p.kind) ? SOURCE_LABELS[p.kind] : String(p.kind);
   const size = typeof p.size === 'number' ? `, ${formatBytes(p.size)}` : '';
-  return `${who} algorithm: ${String(p.name)} (${source}${size})`;
+  return `${role} algorithm: ${String(p.name)} (${source}${size})`;
 }
 
 function move(p) {
   return `${formatCell(p.from)} → ${formatCell(p.to)}`;
 }
+
+/** The agent a payload is about: "Runner", "Virus 2" (with `index`), or "Virus" (the role as a whole). */
+function who(p) {
+  return agentLabel(p.role, Number.isInteger(p.index) ? p.index : null);
+}
+
+const POWER_END_CAUSES = Object.freeze({ expired: 'expired', virus_captured: 'all captured', runner_captured: 'Runner caught' });
 
 /** @returns {{ text: string, detail: string | null }} */
 function gmText(type, p) {
@@ -150,33 +157,36 @@ function gmText(type, p) {
         : { text: `${roleLabel(p.role)} spawn moved ${move(p)}`, detail: null };
     case 'teleport':
       return p.outcome === 'rejected'
-        ? { text: `Teleport ${roleLabel(p.role)} to ${formatCell(p.to)} rejected: ${rejectReasonText(p.reason)}`, detail: null }
-        : { text: `Teleport ${roleLabel(p.role)} ${move(p)}`, detail: null };
-    case 'freeze': return { text: `${p.on ? 'Freeze' : 'Unfreeze'} ${roleLabel(p.role)}`, detail: null };
+        ? { text: `Teleport ${who(p)} to ${formatCell(p.to)} rejected: ${rejectReasonText(p.reason)}`, detail: null }
+        : { text: `Teleport ${who(p)} ${move(p)}`, detail: null };
+    case 'freeze': return { text: `${p.on ? 'Freeze' : 'Unfreeze'} ${who(p)}`, detail: null };
     case 'manual':
       return {
-        text: `Manual control ${p.on ? 'on' : 'off'}: ${roleLabel(p.role)}${p.otherTurnedOff === true ? ` (${roleLabel(p.role === 'runner' ? 'virus' : 'runner')} released)` : ''}`,
+        text: `Manual control ${p.on ? 'on' : 'off'}: ${who(p)}${p.otherTurnedOff === true ? ' (the other agent released)' : ''}`,
         detail: null,
       };
     case 'manual_direction':
       return p.outcome === 'rejected'
-        ? { text: `Steer ${roleLabel(p.role)} ${String(p.action)} rejected: ${rejectReasonText(p.reason)}`, detail: null }
-        : { text: `Steer ${roleLabel(p.role)} ${String(p.action)}`, detail: null };
+        ? { text: `Steer ${who(p)} ${String(p.action)} rejected: ${rejectReasonText(p.reason)}`, detail: null }
+        : { text: `Steer ${who(p)} ${String(p.action)}`, detail: null };
     default: return null;
   }
 }
 
 function gameText(type, p) {
   switch (type) {
-    case 'capture': return { text: `Runner caught at ${formatCell(p.at)}${p.swap === true ? ' (swap)' : ''}`, detail: null };
+    case 'capture': {
+      const by = Array.isArray(p.by) && p.by.length > 0 ? ` by ${p.by.map((i) => agentLabel('virus', i)).join(' and ')}` : '';
+      return { text: `Runner caught${by} at ${formatCell(p.at)}${p.swap === true ? ' (swap)' : ''}`, detail: null };
+    }
     case 'life_lost': return { text: `Runner lost a life — ${plural(p.livesLeft, 'life', 'lives')} left`, detail: null };
-    case 'virus_captured': return { text: `Virus captured at ${formatCell(p.at)} — +${formatInteger(p.points)}`, detail: null };
-    case 'displaced': return { text: `${roleLabel(p.role)} displaced ${move(p)} (${p.cause === 'respawn' ? 'respawn' : 'edit'})`, detail: null };
-    case 'teleported': return { text: `${roleLabel(p.role)} teleported ${move(p)}`, detail: null };
+    case 'virus_captured': return { text: `${who({ role: 'virus', index: p.index })} captured at ${formatCell(p.at)} — +${formatInteger(p.points)}`, detail: null };
+    case 'displaced': return { text: `${who(p)} displaced ${move(p)} (${p.cause === 'respawn' ? 'respawn' : 'edit'})`, detail: null };
+    case 'teleported': return { text: `${who(p)} teleported ${move(p)}`, detail: null };
     case 'food_collected': return { text: `Food at ${formatCell(p.at)} — +${formatInteger(p.points)}`, detail: null };
     case 'pellet_collected': return { text: `Power pellet at ${formatCell(p.at)} — +${formatInteger(p.points)}`, detail: null };
-    case 'power_start': return { text: `Virus vulnerable for ${plural(p.ticks, 'tick')}`, detail: null };
-    case 'power_end': return { text: `Virus no longer vulnerable (${p.cause === 'virus_captured' ? 'captured' : 'expired'})`, detail: null };
+    case 'power_start': return { text: `Viruses vulnerable for ${plural(p.ticks, 'tick')}`, detail: null };
+    case 'power_end': return { text: `Viruses no longer vulnerable (${hasOwn(POWER_END_CAUSES, p.cause) ? POWER_END_CAUSES[p.cause] : String(p.cause)})`, detail: null };
     case 'game_end': {
       const reason = hasOwn(END_REASON_LABELS, p.reason) ? END_REASON_LABELS[p.reason] : String(p.reason);
       return { text: `Game over: ${reason}`, detail: `Score ${formatInteger(p.score)}, ${plural(p.lives, 'life', 'lives')} left` };
@@ -202,7 +212,7 @@ function agentText(type, p) {
 
 function systemText(type, p) {
   switch (type) {
-    case 'host_stall': return { text: `Host stall (${roleLabel(p.role)})`, detail: `Timer ${formatDecimal(Number(p.lateMs), 1)} ms late — not charged to the algorithm` };
+    case 'host_stall': return { text: `Host stall (${who(p)})`, detail: `Timer ${formatDecimal(Number(p.lateMs), 1)} ms late — not charged to the algorithm` };
     case 'intervention_dropped': {
       const kind = hasOwn(KIND_LABELS, p.kind) ? KIND_LABELS[p.kind] : String(p.kind);
       const cause = hasOwn(DROP_CAUSES, p.cause) ? DROP_CAUSES[p.cause] : String(p.cause);
@@ -214,7 +224,7 @@ function systemText(type, p) {
       const parts = [];
       if (Array.isArray(p.gaps) && p.gaps.length > 0) parts.push(`still reachable: ${p.gaps.join(', ')}`);
       if (p.rngMismatch === true) parts.push('random-number check mismatch');
-      return { text: `${roleLabel(p.role)} sandbox diagnostic`, detail: parts.length > 0 ? parts.join('; ') : null };
+      return { text: `${who(p)} sandbox diagnostic`, detail: parts.length > 0 ? parts.join('; ') : null };
     }
     default: return null;
   }
@@ -231,7 +241,11 @@ export function eventText(event) {
   let out = null;
   if (event.category === 'gm') out = gmText(event.type, p);
   else if (event.category === 'game') out = gameText(event.type, p);
-  else if (event.category === 'runner' || event.category === 'virus') out = agentText(event.type, p);
+  else if (event.category === 'runner' || event.category === 'virus') {
+    out = agentText(event.type, p);
+    // A game-time Virus event names its Virus; the Virus category alone does not say which one.
+    if (out !== null && event.category === 'virus' && Number.isInteger(p.index)) out = { ...out, text: `${agentLabel('virus', p.index)}: ${out.text}` };
+  }
   else if (event.category === 'system') out = systemText(event.type, p);
   return out ?? { text: String(event.type).replace(/_/g, ' '), detail: null };
 }

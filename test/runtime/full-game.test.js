@@ -41,14 +41,21 @@ describe('a full game through the runtime with both examples (AC-77)', () => {
     expect(view.game.tick).toBeLessThanOrEqual(3000);
   });
 
-  it('every tick is decided by both algorithms: no fallbacks, invalid moves or protocol errors', () => {
+  it('every tick is decided by the algorithms: no fallbacks, invalid moves or protocol errors', () => {
+    const ticks = t.session.getRecord().ticks;
+    // The Runner decides every tick; each Virus decides on its moving ticks and rests on the others.
+    const virusSources = ticks.flatMap((row) => row.filter((_, i) => i >= 3 && i % 3 === 1));
+    expect(ticks.every((row) => row.length === 3 + 3 * view.settings.virusCount)).toBe(true);
+    expect(ticks.every((row) => row[1] === 'algorithm')).toBe(true);
+    expect(virusSources.every((source) => source === 'algorithm' || source === 'resting')).toBe(true);
+    expect(virusSources.filter((source) => source === 'resting').length).toBeGreaterThan(0);
+    const decisions = { runner: view.game.tick, virus: virusSources.filter((source) => source === 'algorithm').length };
     for (const role of ['runner', 'virus']) {
-      expect(view.agents[role].metrics).toMatchObject({ decisions: view.game.tick, fallbacksTotal: 0, invalidMoves: 0, terminations: 0 });
+      expect(view.agents[role].metrics).toMatchObject({ decisions: decisions[role], fallbacksTotal: 0, invalidMoves: 0, terminations: 0 });
       expect(t.fallbacks(role)).toEqual([]);
       expect(t.eventsOf(role, 'protocol_error')).toEqual([]);
     }
     expect(t.eventsOf('system', 'listener_error')).toEqual([]);
-    expect(t.session.getRecord().ticks.every((row) => row[1] === 'algorithm' && row[4] === 'algorithm')).toBe(true);
   });
 
   it('the record replays to the same end, and the same seed plays the same game again', () => {

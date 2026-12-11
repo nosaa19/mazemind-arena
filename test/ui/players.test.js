@@ -76,8 +76,14 @@ describe('name, source, size and load time (AC-30)', () => {
     expect(file).toMatchObject({ name: 'runner.js', source: 'File', size: '2.1 KB', loadTime: '12.3 ms', warning: null });
     const random = playerColumn('virus', agentView());
     expect(random).toMatchObject({ name: 'Random (default)', source: 'Random', size: null, loadTime: null });
-    const example = playerColumn('virus', agentView({ status: 'ok', selection: { kind: 'example', name: 'Shortest-path chaser (example)', size: 4000, exampleId: 'virus-shortest-path', sha256: 'b'.repeat(64) } }));
+    const example = playerColumn('virus', agentView({ status: 'ok', selection: { kind: 'example', name: 'Team chaser (example)', size: 4000, exampleId: 'virus-shortest-path', sha256: 'b'.repeat(64) } }));
     expect(example).toMatchObject({ source: 'Example', size: null });
+  });
+
+  it('names the Virus a team message is about', () => {
+    const column = playerColumn('virus', agentView({ status: 'fallback', reason: 'timeout', message: 'decideMove did not answer within 50 ms.', virusIndex: 2 }));
+    expect(column.message).toBe('Virus 3: decideMove did not answer within 50 ms.');
+    expect(playerColumn('virus', agentView({ status: 'ok', message: null, virusIndex: null })).message).toBeNull();
   });
 
   it('passes the error message through (with the ES-module hint the runtime adds)', () => {

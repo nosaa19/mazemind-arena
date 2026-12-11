@@ -8,7 +8,7 @@ import { playEngineGame } from '../support/engine-game.js';
 
 const SEEDS = 1000;
 const TICKS = 500;
-const sameCell = (state) => state.runner.x === state.virus.x && state.runner.y === state.virus.y;
+const sameCell = (state) => state.runner.x === state.viruses[0].x && state.runner.y === state.viruses[0].y;
 
 describe('AC-7 invariant: the agents never share a cell after step 1 or step 5', () => {
   it(`holds for ${SEEDS} seeds × ${TICKS} ticks (or until the end), standard config, both agents on the fallback`, () => {
@@ -42,7 +42,7 @@ describe('AC-7 invariant: the agents never share a cell after step 1 or step 5',
         const x = 1 + pick(map.width - 2, boundary);
         const y = 1 + pick(map.height - 2, boundary + 1);
         return [
-          { type: 'setCells', cells: [[state.runner.x, state.runner.y, 'WALL'], [state.virus.x, state.virus.y, 'WALL']] },
+          { type: 'setCells', cells: [[state.runner.x, state.runner.y, 'WALL'], [state.viruses[0].x, state.viruses[0].y, 'WALL']] },
           { type: 'teleport', role: pick(2, boundary + 2) === 0 ? 'runner' : 'virus', x, y },
           { type: 'teleport', role: 'virus', x: state.runner.x, y: state.runner.y },
           { type: 'setSpawn', role: 'virus', x, y },

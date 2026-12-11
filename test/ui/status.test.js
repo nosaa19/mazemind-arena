@@ -54,8 +54,15 @@ describe('fields (AC-46)', () => {
     expect(gameStatus(makeView('running')).power).toBe('Off');
     expect(gameStatus(makeView('running', { game: { power: { enabled: true, vulnerableTicksRemaining: 0, duration: 40 } } })).power).toBe('On');
     expect(gameStatus(makeView('running', { game: { power: { enabled: true, vulnerableTicksRemaining: 17, duration: 40 } } })).power)
-      .toBe('On — Virus vulnerable, 17 ticks left');
+      .toBe('On — Viruses vulnerable, 17 ticks left');
     expect(gameStatus(makeView('ready', { settings: { powerPelletsEnabled: true } })).power).toBe('On');
+  });
+
+  it('the Viruses: how many, and their speed; during a game, how many have left the spawn', () => {
+    expect(gameStatus(makeView('ready')).viruses).toBe('4 · 75% speed');
+    expect(gameStatus(makeView('ready', { settings: { virusCount: 2, virusSpeedPercent: 60 } })).viruses).toBe('2 · 60% speed');
+    const running = makeView('running', { game: { viruses: [{}, {}, { releaseInTicks: 3 }, { releaseInTicks: 11 }] } });
+    expect(gameStatus(running).viruses).toBe('2 of 4 out · 75% speed');
   });
 
   it('Ended keeps the final numbers', () => {

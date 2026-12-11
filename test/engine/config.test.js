@@ -14,15 +14,18 @@ describe('defaultConfig (Reference D)', () => {
     expect(config).toEqual({
       initialLives: 3,
       maxTicks: 3000,
+      virusCount: 4,
+      virusSpeedPercent: 75,
+      virusReleaseTicks: 8,
       foodPoints: 10,
-      powerPelletsEnabled: false,
+      powerPelletsEnabled: true,
       pelletPoints: 50,
       vulnerableTicks: 40,
       virusCapturePoints: 200,
       decisionTimeoutMs: 50,
     });
-    expect(Object.keys(config)).toEqual(['initialLives', 'maxTicks', 'foodPoints', 'powerPelletsEnabled', 'pelletPoints',
-      'vulnerableTicks', 'virusCapturePoints', 'decisionTimeoutMs']);
+    expect(Object.keys(config)).toEqual(['initialLives', 'maxTicks', 'virusCount', 'virusSpeedPercent', 'virusReleaseTicks',
+      'foodPoints', 'powerPelletsEnabled', 'pelletPoints', 'vulnerableTicks', 'virusCapturePoints', 'decisionTimeoutMs']);
   });
 
   it('matches SETTINGS_BOUNDS defaults and has no seed (the seed is a setting, not config)', () => {

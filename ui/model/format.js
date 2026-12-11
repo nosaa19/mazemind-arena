@@ -12,6 +12,16 @@ export function roleLabel(role) {
   return typeof role === 'string' && hasOwn(ROLE_LABELS, role) ? ROLE_LABELS[role] : String(role);
 }
 
+/**
+ * One agent's name: "Runner", "Virus 2" for the Virus at index 1, or "Virus" when no index is given (a role-level
+ * message, such as the load check).
+ * @param {string} role
+ * @param {number | null} [index]
+ */
+export function agentLabel(role, index = null) {
+  return role === 'virus' && Number.isInteger(index) ? `Virus ${index + 1}` : roleLabel(role);
+}
+
 /** The other role. */
 export function otherRole(role) {
   return role === 'runner' ? 'virus' : 'runner';

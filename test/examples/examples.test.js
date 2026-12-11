@@ -57,12 +57,18 @@ describe('each example against the fallback, standard test config (AC-33)', () =
     if (view.lifecycle === 'ended') expect(END_REASONS).toContain(view.endReason);
     expect(ticks).toBeGreaterThan(0);
 
+    // The sources of this role's actions: the Runner's, or every Virus's (each Virus runs its own copy).
+    const rows = t.session.getRecord().ticks.slice(0, ticks);
+    const sources = rows.flatMap((row) => (entry.role === 'runner' ? [row[1]] : row.filter((_, i) => i >= 3 && i % 3 === 1)));
+    // A Virus is not asked on the ticks it rests (not released yet, or resting for its speed).
+    expect(sources.every((source) => source === 'algorithm' || (entry.role === 'virus' && source === 'resting'))).toBe(true);
+    const decisions = sources.filter((source) => source === 'algorithm').length;
+    if (entry.role === 'runner') expect(decisions).toBe(ticks);
     const metrics = view.agents[entry.role].metrics;
-    expect(metrics).toMatchObject({ fallbacksTotal: 0, invalidMoves: 0, timeouts: 0, terminations: 0, decisions: ticks });
+    expect(metrics).toMatchObject({ fallbacksTotal: 0, invalidMoves: 0, timeouts: 0, terminations: 0, decisions });
     expect(t.fallbacks(entry.role)).toEqual([]);
     expect(t.eventsOf(entry.role, 'invalid_move')).toEqual([]);
     expect(t.eventsOf(entry.role, 'protocol_error')).toEqual([]);
-    expect(t.session.getRecord().ticks.slice(0, ticks).every((row) => row[entry.role === 'runner' ? 1 : 4] === 'algorithm')).toBe(true);
   });
 
   it('the Runner example collects food, and the Virus example catches the random Runner', () => {

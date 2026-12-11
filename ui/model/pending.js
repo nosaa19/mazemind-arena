@@ -7,11 +7,16 @@
 // so nothing is ever pending there.
 import { ROLES } from '../../engine/contract/constants.js';
 
-/** The latest pending entry of a kind for a role (entries are in seq order, so the last one wins). */
-function latest(pending, kind, role) {
+/**
+ * The latest pending entry of a kind for an agent (entries are in seq order, so the last one wins). A Virus entry
+ * names its Virus in `index`; `index` null matches any Virus (the role as a whole).
+ */
+function latest(pending, kind, role, index = null) {
   let found = null;
   for (const entry of pending) {
-    if (entry.kind === kind && entry.role === role) found = entry;
+    if (entry.kind !== kind || entry.role !== role) continue;
+    if (role === 'virus' && index !== null && (entry.index ?? 0) !== index) continue;
+    found = entry;
   }
   return found;
 }
@@ -65,8 +70,8 @@ export function pendingEditCells(view) {
   return Object.freeze(out);
 }
 
-function agentFlag(view, role, flag) {
-  const agent = view.game === null ? null : view.game[role];
+function agentFlag(view, role, flag, index) {
+  const agent = view.game === null ? null : (role === 'runner' ? view.game.runner : view.game.viruses[index]);
   return agent !== null && agent !== undefined && agent[flag] === true;
 }
 
@@ -76,10 +81,11 @@ function agentFlag(view, role, flag) {
  * has applied).
  * @param {import('../../engine/contract/types.js').SessionView} view
  * @param {'runner' | 'virus'} role
+ * @param {number} [index] which Virus
  */
-export function freezeToggle(view, role) {
-  const pressed = agentFlag(view, role, 'frozen');
-  const queued = latest(Array.isArray(view.pending) ? view.pending : [], 'freeze', role);
+export function freezeToggle(view, role, index = 0) {
+  const pressed = agentFlag(view, role, 'frozen', index);
+  const queued = latest(Array.isArray(view.pending) ? view.pending : [], 'freeze', role, index);
   const target = queued === null ? pressed : queued.on;
   let label = pressed ? 'Unfreeze' : 'Freeze';
   if (queued !== null) label = queued.on ? 'Freezing…' : 'Unfreezing…';
@@ -91,10 +97,11 @@ export function freezeToggle(view, role) {
  * toggle is queued.
  * @param {import('../../engine/contract/types.js').SessionView} view
  * @param {'runner' | 'virus'} role
+ * @param {number} [index] which Virus
  */
-export function manualToggle(view, role) {
-  const pressed = agentFlag(view, role, 'manual');
-  const queued = latest(Array.isArray(view.pending) ? view.pending : [], 'manual', role);
+export function manualToggle(view, role, index = 0) {
+  const pressed = agentFlag(view, role, 'manual', index);
+  const queued = latest(Array.isArray(view.pending) ? view.pending : [], 'manual', role, index);
   const target = queued === null ? pressed : queued.on;
   let label = pressed ? 'Release control' : 'Take control';
   if (queued !== null) label = queued.on ? 'Taking control…' : 'Releasing control…';
@@ -105,8 +112,9 @@ export function manualToggle(view, role) {
  * The Teleport button label for one agent: "Teleporting…" while a teleport is queued.
  * @param {import('../../engine/contract/types.js').SessionView} view
  * @param {'runner' | 'virus'} role
+ * @param {number} [index] which Virus
  */
-export function teleportLabel(view, role) {
-  const queued = latest(Array.isArray(view.pending) ? view.pending : [], 'teleport', role);
+export function teleportLabel(view, role, index = 0) {
+  const queued = latest(Array.isArray(view.pending) ? view.pending : [], 'teleport', role, index);
   return Object.freeze({ pending: queued !== null, label: queued === null ? 'Teleport' : 'Teleporting…' });
 }

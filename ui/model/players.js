@@ -5,7 +5,7 @@
 // labelled "random moves", never "fallbacks" (decision R-5). Metric text refreshes about METRIC_REFRESH_HZ times a
 // second (createMetricThrottle); names and statuses are always current.
 import { AGENT_STATUSES, FALLBACK_REASONS, METRIC_REFRESH_HZ } from '../../engine/contract/constants.js';
-import { formatBytes, formatInteger, formatMs, otherRole, roleLabel } from './format.js';
+import { agentLabel, formatBytes, formatInteger, formatMs, otherRole, roleLabel } from './format.js';
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
@@ -121,7 +121,8 @@ export function playerColumn(role, agent, metrics = agent.metrics) {
     statusLabel: statusLabel(agent.status),
     statusTone: hasOwn(STATUS_TONES, agent.status) ? STATUS_TONES[agent.status] : 'neutral',
     reason: agent.reason,
-    message: agent.message,
+    // The Virus column sums up every Virus; a message about one of them says which.
+    message: agent.message !== null && Number.isInteger(agent.virusIndex) ? `${agentLabel('virus', agent.virusIndex)}: ${agent.message}` : agent.message,
     warning: roleNameWarning(role, sel),
     diagnostics: agent.diagnostics,
     decisions: formatInteger(decisions),

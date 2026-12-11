@@ -128,9 +128,15 @@ async function fixturePass(ctx) {
     await chooseFile(app, 'Load .js file for the Runner', '#panel-players', ctx.fixture('call-counter.js'));
     await chooseFile(app, 'Load .js file for the Virus', '#panel-players', ctx.fixture('loop-decide.js')); await sleep(1000);
     await app.btn('Start', '#panel-gm-controls'); await sleep(5500);
-    const pl = await app.players(); const rows = await app.logAll();
+    // Every Virus runs its own copy (4 by default), each with its own termination streak: 3 terminations per Virus.
+    // The Viruses enter the game 8 ticks apart, so wait (up to 15 s) until the last one has its third.
+    const perVirusOf = (rows) => [1, 2, 3, 4].map((n) => rows.filter((r) => r.cat === 'Virus' && r.text.startsWith(`Virus ${n}: `) && /terminated/i.test(r.text)).length);
+    let rows = await app.logAll();
+    for (let waited = 0; waited < 9500 && !perVirusOf(rows).every((n) => n >= 3); waited += 500) { await sleep(500); rows = await app.logAll(); }
+    const pl = await app.players();
     const vTerm = rows.filter((r) => r.cat === 'Virus' && /terminated/i.test(r.text)).length; const rTerm = rows.filter((r) => r.cat === 'Runner' && /terminated/i.test(r.text)).length;
-    ctx.ok('both agents', pl.Status[1] === 'Disabled — timeouts' && pl.Status[0] !== 'Disabled — timeouts' && vTerm === 3 && rTerm >= 1, `Runner ${pl.Status[0]} (terminations ${rTerm}), Virus ${pl.Status[1]} (terminations ${vTerm})`);
+    const perVirus = perVirusOf(rows);
+    ctx.ok('both agents', pl.Status[1] === 'Disabled — timeouts' && pl.Status[0] !== 'Disabled — timeouts' && perVirus.every((n) => n === 3) && rTerm >= 1, `Runner ${pl.Status[0]} (terminations ${rTerm}), Virus ${pl.Status[1]} (terminations ${vTerm}: ${perVirus.join(' / ')} per Virus)`);
     await p.close();
   }
 }

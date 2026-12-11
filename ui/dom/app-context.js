@@ -21,6 +21,7 @@ export function createAppContext({ session, library, eventStore, examples, bundl
   let renderErrorLogged = false;
   let pointer = createPointerState();
   let shortcutsEnabled = true;
+  let virusIndex = 0;
   let libraryVersion = 0;
   let selectedEntryId = null;
   let lastRejection = null;
@@ -36,7 +37,7 @@ export function createAppContext({ session, library, eventStore, examples, bundl
 
     /** Controls for the view as it is right now (used at click time, so a stale frame never sends a command). */
     controls() {
-      return controlStates(session.getView(), { libraryAvailable: library.available });
+      return controlStates(session.getView(), { libraryAvailable: library.available, virusIndex });
     },
 
     ui: {
@@ -51,6 +52,15 @@ export function createAppContext({ session, library, eventStore, examples, bundl
       },
       get shortcutsEnabled() {
         return shortcutsEnabled;
+      },
+      /** The Virus picked in GM Controls (index); its Teleport, Freeze and Manual controls act on it. */
+      get virusIndex() {
+        return virusIndex;
+      },
+      setVirusIndex(index) {
+        if (!Number.isInteger(index) || index < 0 || index === virusIndex) return;
+        virusIndex = index;
+        markDirty();
       },
       setShortcutsEnabled(on) {
         shortcutsEnabled = on === true;

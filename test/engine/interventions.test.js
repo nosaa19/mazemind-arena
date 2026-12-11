@@ -2,10 +2,10 @@
 // and Ready-state session edits (editMap).
 import { describe, expect, it } from 'vitest';
 import { applyIntervention, availableMoves, defaultConfig, editMap, resolveTick, serializeState } from '../../engine/index.js';
-import { deepFreeze } from '../support/configs.js';
+import { deepFreeze, ONE_VIRUS } from '../support/configs.js';
 import { act, makeState, mapFrom } from '../support/engine-game.js';
 
-const CONFIG = deepFreeze(defaultConfig());
+const CONFIG = deepFreeze({ ...defaultConfig(), ...ONE_VIRUS });
 const OUTCOME_KEYS = ['status', 'reason', 'appliedCells', 'rejectedCells'];
 
 // 7×7 ring of food around a Path block. Spawns: Runner (1,1), Virus (5,5).
@@ -81,7 +81,7 @@ describe('setCells (AC-36, AC-38)', () => {
     const state = room({ runner: [3, 3], virus: [3, 2], virusSpawn: [5, 5] });
     const { state: next } = apply(state, { type: 'setCells', cells: [[3, 3, 'WALL']] });
     expect(next.runner).toMatchObject({ x: 2, y: 3 });
-    expect(next.virus).toMatchObject({ x: 3, y: 2 });
+    expect(next.viruses[0]).toMatchObject({ x: 3, y: 2 });
   });
 
   it('ignores walls when measuring distance, so an agent can land in a sealed pocket', () => {
@@ -99,7 +99,7 @@ describe('setCells (AC-36, AC-38)', () => {
     const { state: next, events } = apply(state, { type: 'setCells', cells: [[1, 3, 'WALL'], [2, 3, 'WALL'], [4, 3, 'WALL']] });
     // (3,3) is distance 1 from both; the Runner takes it, so the Virus goes to (5,3).
     expect(next.runner).toMatchObject({ x: 3, y: 3 });
-    expect(next.virus).toMatchObject({ x: 5, y: 3 });
+    expect(next.viruses[0]).toMatchObject({ x: 5, y: 3 });
     expect(events.map((e) => [e.role, e.indexInTick, e.data.to])).toEqual([
       ['runner', 0, { x: 3, y: 3 }],
       ['virus', 1, { x: 5, y: 3 }],
@@ -153,9 +153,9 @@ describe('setSpawn (AC-36, AC-39)', () => {
   it('is used at the next return to spawn', () => {
     const moved = apply(room({ runner: [2, 1], virus: [4, 1] }), { type: 'setSpawn', role: 'runner', x: 3, y: 4 }).state;
     // Runner RIGHT and Virus LEFT meet on (3,1): the Runner is captured and returns to its new spawn.
-    const { state: next } = resolveTick(moved, { runner: act('RIGHT'), virus: act('LEFT') }, CONFIG);
+    const { state: next } = resolveTick(moved, { runner: act('RIGHT'), viruses: [act('LEFT')] }, CONFIG);
     expect(next.runner).toMatchObject({ x: 3, y: 4 });
-    expect(next.virus).toMatchObject({ x: 5, y: 5 });
+    expect(next.viruses[0]).toMatchObject({ x: 5, y: 5 });
   });
 
   it('a wall stroke can no longer cover a moved spawn', () => {
@@ -193,7 +193,7 @@ describe('teleport (AC-50)', () => {
 
   it('teleports the Virus the same way', () => {
     const { state: next, events } = apply(room({ tick: 12 }), { type: 'teleport', role: 'virus', x: 3, y: 3 });
-    expect(next.virus).toMatchObject({ x: 3, y: 3 });
+    expect(next.viruses[0]).toMatchObject({ x: 3, y: 3 });
     expect(events[0]).toMatchObject({ tick: 12, role: 'virus', type: 'teleported' });
   });
 });
@@ -202,21 +202,21 @@ describe('freeze and manual (AC-51, AC-52)', () => {
   it('freeze sets the flag, is idempotent, is never rejected and emits no event', () => {
     const once = apply(room(), { type: 'freeze', role: 'virus', on: true });
     expect(once.outcome).toEqual({ status: 'applied', reason: null, appliedCells: [], rejectedCells: [] });
-    expect(once.state.virus.frozen).toBe(true);
+    expect(once.state.viruses[0].frozen).toBe(true);
     expect(once.events).toEqual([]);
     const twice = apply(once.state, { type: 'freeze', role: 'virus', on: true });
-    expect(twice.state.virus.frozen).toBe(true);
+    expect(twice.state.viruses[0].frozen).toBe(true);
     expect(twice.outcome.status).toBe('applied');
-    expect(apply(twice.state, { type: 'freeze', role: 'virus', on: false }).state.virus.frozen).toBe(false);
+    expect(apply(twice.state, { type: 'freeze', role: 'virus', on: false }).state.viruses[0].frozen).toBe(false);
   });
 
   it('manual on clears the other agent’s flag and reports it in events[0].data.otherTurnedOff', () => {
     const virusManual = apply(room(), { type: 'manual', role: 'virus', on: true });
-    expect(virusManual.state.virus.manual).toBe(true);
-    expect(virusManual.events[0].data).toEqual({ on: true, otherTurnedOff: false });
+    expect(virusManual.state.viruses[0].manual).toBe(true);
+    expect(virusManual.events[0].data).toEqual({ index: 0, on: true, otherTurnedOff: false });
     const runnerManual = apply(virusManual.state, { type: 'manual', role: 'runner', on: true });
     expect(runnerManual.state.runner.manual).toBe(true);
-    expect(runnerManual.state.virus.manual).toBe(false);
+    expect(runnerManual.state.viruses[0].manual).toBe(false);
     expect(runnerManual.outcome).toEqual({ status: 'applied', reason: null, appliedCells: [], rejectedCells: [] });
     expect(runnerManual.events).toEqual([
       { tick: 0, phase: 'boundary', indexInTick: 0, type: 'manual', role: 'runner', data: { on: true, otherTurnedOff: true } },

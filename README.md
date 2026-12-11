@@ -1,7 +1,9 @@
 # MazeMind Arena
 
 MazeMind Arena is a browser-based maze arena for learning algorithms. Students write two autonomous agents in
-plain JavaScript: the **Runner**, which collects food and avoids capture, and the **Virus**, which hunts the Runner.
+plain JavaScript: the **Runner**, which collects food and avoids capture, and the **Virus**, which hunts the Runner as
+a team of up to four Viruses (each runs its own copy of the Virus file; they are slower than the Runner and leave
+their spawn one at a time).
 A **Game Master** runs the match live from a control center: pause, change speed, teleport or freeze agents,
 steer them by hand, and redraw the maze while the game is running. Every intervention is logged.
 

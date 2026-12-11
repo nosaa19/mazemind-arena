@@ -14,6 +14,7 @@ import { applyIntervention, floodFillRegion } from '../engine/index.js';
  * @property {number} gameGen
  * @property {'stroke' | 'fill' | 'undo' | 'spawn' | 'teleport' | 'freeze' | 'manual' | 'manualDirection'} kind
  * @property {'runner' | 'virus' | null} [role]
+ * @property {number} [index] which Virus (teleport, freeze, manual, manualDirection); 0 for the Runner
  * @property {string} [tile]
  * @property {Array<[number, number]>} [cells]
  * @property {number} [x]
@@ -35,6 +36,7 @@ export function pendingOf(entry) {
     seq: entry.seq,
     kind: entry.kind,
     role: entry.role === undefined ? null : entry.role,
+    index: entry.index === undefined ? null : entry.index,
     cells: cells === null ? null : Object.freeze(cells),
     on: typeof entry.on === 'boolean' ? entry.on : null,
   });
@@ -124,7 +126,7 @@ const point = (x, y) => ({ x, y });
  *             mapCells: Array<[number, number, string, string]> | null,
  *             spawnMove: { role: string, x: number, y: number } | null,
  *             strokeCells: Array<[number, number, string, string]> | null,
- *             manualDirection: { role: string, action: string } | null }}
+ *             manualDirection: { role: string, index: number, action: string } | null }}
  */
 export function applyQueuedIntervention(state, entry, env) {
   const { seq } = entry;
@@ -180,32 +182,50 @@ export function applyQueuedIntervention(state, entry, env) {
     };
   }
 
-  if (entry.kind === 'spawn' || entry.kind === 'teleport') {
+  if (entry.kind === 'spawn') {
     const { role, x, y } = entry;
-    const agent = state[role];
-    const type = entry.kind === 'spawn' ? 'setSpawn' : 'teleport';
-    const result = applyIntervention(state, { type, role, x, y }, env.config);
+    const agent = agentIn(state, role, 0);
+    const result = applyIntervention(state, { type: 'setSpawn', role, x, y }, env.config);
     const { outcome } = result;
-    const from = entry.kind === 'spawn' ? point(agent.spawnX, agent.spawnY) : point(agent.x, agent.y);
     return {
       ...base,
       state: result.state,
       outcome,
       engineEvents: result.events,
-      recorded: { seq, boundary, type, role, x, y, outcome: outcome.status, reason: outcome.reason },
+      recorded: { seq, boundary, type: 'setSpawn', role, x, y, outcome: outcome.status, reason: outcome.reason },
       gm: {
-        type: entry.kind === 'spawn' ? 'spawn_move' : 'teleport',
-        payload: { seq, role, from, to: point(x, y), outcome: outcome.status, reason: outcome.reason },
+        type: 'spawn_move',
+        payload: { seq, role, from: point(agent.spawnX, agent.spawnY), to: point(x, y), outcome: outcome.status, reason: outcome.reason },
       },
-      spawnMove: entry.kind === 'spawn' && outcome.status === 'applied' ? { role, x, y } : null,
+      spawnMove: outcome.status === 'applied' ? { role, x, y } : null,
+    };
+  }
+
+  if (entry.kind === 'teleport') {
+    const { role, x, y } = entry;
+    const index = indexOf(entry);
+    const agent = agentIn(state, role, index);
+    const result = applyIntervention(state, { type: 'teleport', role, index, x, y }, env.config);
+    const { outcome } = result;
+    return {
+      ...base,
+      state: result.state,
+      outcome,
+      engineEvents: result.events,
+      recorded: { seq, boundary, type: 'teleport', role, index, x, y, outcome: outcome.status, reason: outcome.reason },
+      gm: {
+        type: 'teleport',
+        payload: withIndex(role, index, { seq, role, from: point(agent.x, agent.y), to: point(x, y), outcome: outcome.status, reason: outcome.reason }),
+      },
     };
   }
 
   if (entry.kind === 'freeze' || entry.kind === 'manual') {
     const { role, on } = entry;
-    const result = applyIntervention(state, { type: entry.kind, role, on }, env.config);
+    const index = indexOf(entry);
+    const result = applyIntervention(state, { type: entry.kind, role, index, on }, env.config);
     const { outcome } = result;
-    const payload = { seq, role, on, outcome: outcome.status };
+    const payload = withIndex(role, index, { seq, role, on, outcome: outcome.status });
     if (entry.kind === 'manual') {
       // Decision E-1: the engine's internal `manual` event only feeds `otherTurnedOff`; it is never a game event.
       const internal = result.events.find((e) => e.type === 'manual');
@@ -216,22 +236,39 @@ export function applyQueuedIntervention(state, entry, env) {
       state: result.state,
       outcome,
       engineEvents: result.events,
-      recorded: { seq, boundary, type: entry.kind, role, on, outcome: outcome.status, reason: outcome.reason },
+      recorded: { seq, boundary, type: entry.kind, role, index, on, outcome: outcome.status, reason: outcome.reason },
       gm: { type: entry.kind, payload },
       // Turning manual control on starts the direction at STAY (api-contract §E.3 "Manual control").
-      manualDirection: entry.kind === 'manual' && on ? { role, action: 'STAY' } : null,
+      manualDirection: entry.kind === 'manual' && on ? { role, index, action: 'STAY' } : null,
     };
   }
 
-  // manualDirection: runtime-only; rejected `not_manual` unless the role is under manual control right now.
+  // manualDirection: runtime-only; rejected `not_manual` unless that agent is under manual control right now.
   const { role, action } = entry;
-  const ok = state[role].manual === true;
+  const index = indexOf(entry);
+  const ok = agentIn(state, role, index).manual === true;
   const outcome = ok ? appliedOutcome() : rejectedOutcome('not_manual');
   return {
     ...base,
     outcome,
-    recorded: { seq, boundary, type: 'manualDirection', role, action, outcome: outcome.status, reason: outcome.reason },
-    gm: { type: 'manual_direction', payload: { seq, role, action, outcome: outcome.status, reason: outcome.reason } },
-    manualDirection: ok ? { role, action } : null,
+    recorded: { seq, boundary, type: 'manualDirection', role, index, action, outcome: outcome.status, reason: outcome.reason },
+    gm: { type: 'manual_direction', payload: withIndex(role, index, { seq, role, action, outcome: outcome.status, reason: outcome.reason }) },
+    manualDirection: ok ? { role, index, action } : null,
   };
+}
+
+/** The entry's Virus index (0 when absent, and always 0 for the Runner). */
+function indexOf(entry) {
+  return entry.role === 'virus' && Number.isInteger(entry.index) ? entry.index : 0;
+}
+
+function agentIn(state, role, index) {
+  return role === 'runner' ? state.runner : state.viruses[index];
+}
+
+/** A Virus payload names its Virus: `index` right after `role`. Runner payloads are unchanged. */
+function withIndex(role, index, payload) {
+  if (role !== 'virus') return payload;
+  const { seq, role: r, ...rest } = payload;
+  return { seq, role: r, index, ...rest };
 }

@@ -27,7 +27,7 @@ describe('describeCell', () => {
     expect(describeCell(ready, 3, 3)).toBe('Column 3, row 3: Path.');
     expect(describeCell(ready, 9, 9)).toBe('Outside the maze.');
     const game = running({ virus: { frozen: true, vulnerable: true }, power: { enabled: true, vulnerableTicksRemaining: 7, duration: 40 } });
-    expect(describeCell(game, 5, 3)).toBe('Column 5, row 3: Food. Virus spawn. The Virus is here (frozen, vulnerable, 7 ticks left).');
+    expect(describeCell(game, 5, 3)).toBe('Column 5, row 3: Food. Virus spawn. Virus 1 is here (frozen, vulnerable, 7 ticks left).');
     expect(describeCell(game, 2, 1)).toBe('Column 2, row 1: Food. The Runner is here.');
   });
 });
@@ -35,7 +35,7 @@ describe('describeCell', () => {
 describe('describePositions', () => {
   it('gives both agents during a game, with their states and the cursor', () => {
     const game = running({ runner: { manual: true } });
-    expect(describePositions(game, { x: 3, y: 3 })).toBe('Runner at column 2, row 1, under manual control. Virus at column 5, row 3. Cursor at column 3, row 3.');
+    expect(describePositions(game, { x: 3, y: 3 })).toBe('Runner at column 2, row 1, under manual control. Virus 1 at column 5, row 3. Cursor at column 3, row 3.');
   });
 
   it('gives the spawns before a game', () => {
@@ -49,7 +49,7 @@ describe('steeringBanner (AC-52)', () => {
     expect(steeringBanner(makeView('ready'), false)).toBeNull();
     expect(steeringBanner(makeView('running'), true)).toBeNull();
     const view = makeView('paused', { game: { virus: { manual: true, manualDirection: 'LEFT' } } });
-    expect(steeringBanner(view, true)).toEqual({ role: 'virus', text: 'Steering the Virus · LEFT. Arrows or W A S D steer, Space stays.' });
+    expect(steeringBanner(view, true)).toEqual({ role: 'virus', index: 0, text: 'Steering Virus 1 · LEFT. Arrows or W A S D steer, Space stays.' });
     expect(steeringBanner(view, false).text).toContain('Click the maze (or Tab to it) to steer.');
     const frozen = makeView('running', { game: { runner: { manual: true, manualDirection: 'STAY', frozen: true } } });
     expect(steeringBanner(frozen, true).text).toContain('Frozen');

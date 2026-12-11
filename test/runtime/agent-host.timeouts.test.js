@@ -6,14 +6,17 @@ import { deriveStreamKey } from '../../engine/index.js';
 import { hardLimitMs } from '../../runtime/agent-host.js';
 import { TEST_SEED } from '../support/configs.js';
 import { bootMessageOf, decideMessages } from '../support/fake-executor.js';
+import { ONE_VIRUS } from '../support/configs.js';
 import { createTestSession } from '../support/fake-time.js';
 
 const SHA = 'c'.repeat(64);
 const file = (text) => ({ kind: 'file', name: 'runner.js', size: 64, text, sha256: SHA });
 
 /** A session whose Runner runs `script`, started and past the boot, with the first request just sent. */
+// One Virus that decides every tick, so each tick has exactly one Runner and one Virus request (the host rules
+// are per agent; the Virus team is covered in virus-team.test.js).
 function startGame(script, { config = {}, scripts = {}, virus = null } = {}) {
-  const t = createTestSession({ config: { maxTicks: null, initialLives: 9, ...config }, scripts });
+  const t = createTestSession({ config: { ...ONE_VIRUS, maxTicks: null, initialLives: 9, ...config }, scripts });
   t.session.selectAgent('runner', file(script));
   if (virus !== null) t.session.selectAgent('virus', { ...file(virus), name: 'virus.js' });
   t.time.runAll();
@@ -359,7 +362,7 @@ describe('agent host timing scenarios (test-strategy §5)', () => {
     const freeze = g.eventsOf('gm', 'freeze');
     expect(freeze).toHaveLength(1);
     expect(freeze[0]).toMatchObject({ tick: 1, payload: { role: 'virus', on: true, outcome: 'applied' } });
-    expect(g.view().game.virus.frozen).toBe(true);
+    expect(g.view().game.viruses[0].frozen).toBe(true);
     expect(g.view().pending).toEqual([]);
   });
 

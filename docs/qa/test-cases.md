@@ -38,6 +38,7 @@ feature's Phase 4. How to run these cases, record a run, and add, change or reti
 | INTERVENE | Teleport, freeze, manual control, queued and dropped interventions |
 | PERF | Tick rate, the actual-rate display, long tasks |
 | A11Y | The Event Log, keyboard operation, live regions, contrast |
+| TEAM | The Virus team: number, speed and release of the Viruses, the Virus picker, team statuses |
 | REPO | A clean checkout, the build, opening from disk |
 | CI | The CI workflow's red paths |
 
@@ -90,7 +91,7 @@ feature's Phase 4. How to run these cases, record a run, and add, change or reti
 
 | # | Step and expected result | Automation |
 |---|---|---|
-| 1 | In Ready, choose **Nearest-food seeker (example)** for the Runner and **Shortest-path chaser (example)** for the Virus. **Expected:** each shows "Loading", then "OK", with the example's name. Start is disabled with "Agent loading" while a check runs. | auto (the Loading phase of a built-in example is often too short to observe) |
+| 1 | In Ready, choose **Nearest-food seeker (example)** for the Runner and **Team chaser (example)** for the Virus. **Expected:** each shows "Loading", then "OK", with the example's name. Start is disabled with "Agent loading" while a check runs. | auto (the Loading phase of a built-in example is often too short to observe) |
 | 2 | Press the Runner's **Load .js…** and pick `examples/runner.js`. **Expected:** "Loading", then "OK"; the Algorithm row shows `runner.js`, and the Source row its size and load time ("File · 3.4 KB · loaded in … ms"); the Event Log shows a Runner "Loaded" row. | auto |
 | 3 | Pick the same file again. **Expected:** it is read again, and a second "Loaded" row appears. | auto |
 | 4 | Load `examples/virus.js` into the **Runner** slot. **Expected:** a warning that the file name mentions the Virus; Start stays enabled. | auto |
@@ -231,7 +232,7 @@ Players status and the Event Log reason match `test/fixtures/agents/README.md`.
 | 7 | **Globals:** `globals-check` logs "globals-check: ok"; status OK. | auto |
 | 8 | **Observation:** `mutate-observation` stays OK, with no `exception`. | auto |
 | 9 | **Slow:** `slow-sometimes` times out on every 10th decision and keeps its context; status OK between those ticks. | auto |
-| 10 | Load `loop-decide` as the **Virus** and `call-counter` as the Runner. **Expected:** both behave as above, independently. | auto |
+| 10 | Load `loop-decide` as the **Virus** and `call-counter` as the Runner. **Expected:** both behave as above, independently. Every Virus runs its own copy (4 by default), so each Virus is terminated 3 times ("Virus 1: Terminated …" to "Virus 4: …") before the Virus column shows "Disabled — timeouts". | auto |
 
 ## QA-RENDER-01 — Maze rendering
 
@@ -242,9 +243,9 @@ Players status and the Event Log reason match `test/fixtures/agents/README.md`.
 | # | Step and expected result | Automation |
 |---|---|---|
 | 1 | In Ready on the default map. **Expected:** Wall, Path, Food and Power Pellet are distinguishable, and both empty spawns are visible and distinct. | auto |
-| 2 | **Originality (AC-56):** the Runner is a teal rhombus with a heading chevron; the Virus is a spiked core; walls are bevelled slate blocks, food amber diamonds, pellets faceted hexagons. Nothing resembles an existing commercial maze game's characters, maze or branding. | human |
-| 3 | Start, Pause, and **Freeze** the Virus. **Expected:** an ice frame and a snowflake badge. **Take control** of the Runner. **Expected:** steering arrows and a d-pad badge. Both change the sprite's shape, not only its colour. | auto (the sprite changes; Players shows Frozen and Manual) + human (the badges' look, by screenshot) |
-| 4 | Stop, enable Power pellets, Restart, and steer the Runner onto a pellet (manual control; click the maze before each direction key, because steering keys work only while the maze has focus). **Expected:** the Virus breaks up: it turns pale, a zig-zag crack splits its core, and its spikes are snapped off or missing (with loose broken tips on larger cells), plus a crack badge; a countdown ring shrinks; Game Status shows "On — Virus vulnerable, N ticks left", counting down. | auto |
+| 2 | **Originality (AC-56):** the Runner is a teal rhombus with a heading chevron; each Virus is a spiked core in its own colour (magenta, violet, coral, lime) with its number on the core; walls are bevelled slate blocks, food amber diamonds, pellets faceted hexagons. Nothing resembles an existing commercial maze game's characters, maze or branding. | human |
+| 3 | Start, Pause, and **Freeze** Virus 1 (the Virus picked in GM Controls). **Expected:** an ice frame and a snowflake badge on Virus 1 only; its button reads "Unfreeze". **Take control** of the Runner. **Expected:** steering arrows and a d-pad badge. Both change the sprite's shape, not only its colour. | auto (the sprites change; the Virus 1 button reads Unfreeze; Players shows Manual for the Runner) + human (the badges' look, by screenshot) |
+| 4 | Stop, make sure Power pellets is on (the default), Restart, and steer the Runner onto a pellet (manual control; click the maze before each direction key, because steering keys work only while the maze has focus). **Expected:** every Virus breaks up: it turns pale, a zig-zag crack splits its core, and its spikes are snapped off or missing (with loose broken tips on larger cells), plus a crack badge; a countdown ring shrinks; Game Status shows "On — Viruses vulnerable, N ticks left", counting down. | auto |
 | 5 | **Cosmetic check (QA-3):** at 1× and 4×, does the vulnerable Virus read as "the Virus, now vulnerable", or as a "pink cog"? Record `reads well` or `pink cog` per browser. A `pink cog` verdict is a design note, not a failure; any change is isolated to `drawVirus` in `ui/dom/render/sprites.js`. | human |
 | 6 | Over 10 s, watch for flashing. **Expected:** nothing flashes more than 3 times in any second. | human |
 | 7 | At 1×, movement is tweened smoothly; capture, teleport, displacement and Restart **snap** with no slide. | human |
@@ -261,15 +262,30 @@ Players status and the Event Log reason match `test/fixtures/agents/README.md`.
 |---|---|---|
 | 1 | In Ready, **expected:** Teleport is unavailable, with a reason. | auto |
 | 2 | Start at 0.5×; click the Runner's **Teleport**. **Expected:** the pointer label names Teleport target and the Runner. Click a Path cell: the Runner jumps at the next tick, and a GM teleport row shows from and to. | auto |
-| 3 | Teleport onto a Wall, then onto the Virus's cell. **Expected:** each is rejected with a message (wall, occupied). | auto |
+| 3 | Teleport onto a Wall, then onto a Virus's cell. **Expected:** each is rejected with a message (wall, occupied). | auto |
 | 4 | Pause, then teleport onto a Food cell. **Expected:** it applies at once, and the food is **not** eaten until the Runner ends a tick there (Step once). | auto |
-| 5 | Resume; click the Virus's **Freeze**. **Expected:** "Freezing…" until the next tick, then "Unfreeze"; the Virus stops moving and its move count stops. | auto |
+| 5 | Resume; with Virus 1 picked, click the Virus's **Freeze**. **Expected:** "Freezing…" until the next tick, then "Unfreeze"; Virus 1 stops moving while the other Viruses go on. | auto |
 | 6 | Click the Runner's **Take control**. **Expected:** focus moves to the maze and the steering banner appears ("Steering the Runner · …"). The arrow keys, W, A, S, D and Space steer; a held key does not auto-repeat the input. Each key that changes the direction adds one GM direction row; a key that repeats the current direction adds none (AC-52, OQ-1). | auto |
-| 7 | Click the Virus's **Take control**. **Expected:** the Runner is released, and only the Virus is manual (Players shows Frozen if the Virus is still frozen, because freeze outranks manual). | auto |
+| 7 | Click the Virus's **Take control**. **Expected:** the Runner is released, and only Virus 1 is manual; Players shows Manual for the Virus column. | auto |
 | 8 | **AZERTY:** switch the OS keyboard layout to French. **Expected:** the keys in the physical W, A, S and D positions (printed Z, Q, S, D) steer, and P still pauses. | auto (simulated: key "z" with code `KeyW`) + human (a real layout switch) |
 | 9 | Tab away from the maze. **Expected:** the steering keys do nothing. | auto |
 | 10 | At 0.25×, draw a stroke while Running. **Expected:** a pending outline until the boundary (AC-84). | human (by screenshot) |
 | 11 | Queue a teleport just after a tick boundary, then Stop and confirm at once. **Expected:** a System "Dropped queued teleport #N (Stop)" row. | auto |
+
+## QA-TEAM-01 — The Virus team
+
+| Area | Legacy | ACs | Targets | Viewports | Status | Driver |
+|---|---|---|---|---|---|---|
+| TEAM | — | rules 2.0.0 (API 1.1.0) | dev, preview | 1280×720; 1280×600 (re-confirm) | active | — (manual) |
+
+| # | Step and expected result | Automation |
+|---|---|---|
+| 1 | In Ready, open **Settings**. **Expected:** "Number of Viruses" (1–4, default 4), "Virus speed (% of the Runner)" (25–100, default 75) and "Virus release interval (ticks)" (0–400, default 8), each rejecting a value out of range with the range in the message. Game Status shows "Viruses: 4 · 75% speed". | not driven |
+| 2 | Choose both examples and Start at 1×. **Expected:** four numbered Viruses (1 to 4, each its own colour) on the Virus spawn; Virus 1 leaves at once and the others follow about a second apart; Game Status counts "1 of 4 out" up to "4 of 4 out". The Viruses visibly move slower than the Runner and spread out instead of following each other in a line. | human |
+| 3 | **Expected for the default demo (examples, default settings):** the Viruses catch the Runner at least once; the game is a contest rather than the Runner clearing the maze untouched. | human |
+| 4 | In GM Controls, pick **Virus 3**, then Freeze, Teleport (click a Path cell) and Take control. **Expected:** each acts on Virus 3 only; the Event Log names it ("Freeze Virus 3", "Teleport Virus 3 …"); the steering banner reads "Steering Virus 3 · …". Picking another Virus changes the button labels to that Virus's state. | not driven |
+| 5 | Load `decide-throws` as the Virus. **Expected:** the Virus column shows Fallback with "Virus 1: decideMove threw …"; Event Log rows are labelled by Virus ("Virus 2: fallback: exception"). | not driven |
+| 6 | Stop, set Number of Viruses to 1 and Virus speed to 100, Restart. **Expected:** one Virus with no number on it, moving every tick: the game before the Virus team. The picker offers only Virus 1. | not driven |
 
 ## QA-SANDBOX-02 — Hostile fixtures, network and CSP
 
@@ -380,7 +396,7 @@ Run whenever `runtime/sandbox/harness.js` changes, and on release. Follow `spike
 | OQ-1 | **AC-52, repeated keys.** Under manual control, a key that repeats the current direction (W after Up, A after Left) adds no GM direction row, so 7 presses (Up, W, Left, A, S, D, Space) give 5 rows. AC-52 says "each key press that sets a direction is one GM event". Is a press that leaves the direction unchanged "setting a direction"? | (a) Keep it: only changes are logged; reword AC-52 to "each key press that changes the direction" (recommended: the log stays readable). (b) Log every press, including repeats. | (a) Owner 2026-12-05: log changes only. AC-52 now reads "each key press that changes the direction". |
 | OQ-2 | **AC-72, the 5 s window after a speed change.** The actual rate is measured over the last 5 s, so for up to about 5 s after switching from 1× to 4× the window still holds 1× ticks, and Game Status shows the "actual rate below target" warning although the game runs at full speed. | (a) Accept and document it; QA-PERF-01 step 3 waits 6 s (recommended for now). (b) Reset the window on a speed change. (c) Hide the warning for 5 s after a speed change. | (a) Owner 2026-12-05: accepted and documented in AC-72. QA-PERF-01 step 3 waits 6 s. |
 | QA-3 | **Pink cog.** The vulnerable Virus may read as a "pink cog" (QA-RENDER-01 step 5). | (a) Keep the sprite. (b) Adjust `drawVirus` in `ui/dom/render/sprites.js`. (c) Carry it over as a cosmetic follow-up. | (b) Owner 2026-12-05: adjust `drawVirus` before merge (PR #1). Re-check QA-RENDER-01 step 5 after the change. The redesign is made (QA-RENDER-01 step 4 describes it); the owner judged the new look `reads well` in Chrome on 2026-12-05. Edge, Firefox and Safari are re-checked in the next run. |
-| OQ-3 | **Power pellets look active when they are off.** With the Power pellets setting off (the default, AC-14), a pellet is ordinary Food, but the maze still draws it as a big pellet, so a GM who eats one expects the Virus to turn vulnerable. Found by the owner while steering the Runner by hand. | (a) Dim the pellets while the setting is off (an outline, still visible for map editing). (b) Draw them as ordinary Food while off. (c) Leave it; Game Status shows "Power pellets: Off". | Owner 2026-12-05: later, not in PR #1. A follow-up after the merge: issue #6. |
+| OQ-3 | **Power pellets look active when they are off.** With the Power pellets setting off (the default until rules 2.0.0, AC-14), a pellet is ordinary Food, but the maze still draws it as a big pellet, so a GM who eats one expects the Virus to turn vulnerable. Found by the owner while steering the Runner by hand. | (a) Dim the pellets while the setting is off (an outline, still visible for map editing). (b) Draw them as ordinary Food while off. (c) Leave it; Game Status shows "Power pellets: Off". | Owner 2026-12-05: later, not in PR #1. A follow-up after the merge: issue #6. |
 
 ## Changes
 
@@ -390,3 +406,4 @@ Run whenever `runtime/sandbox/harness.js` changes, and on release. Follow `spike
 | 2026-12-05 | Owner answers: OQ-1 (a), AC-52 reworded; OQ-2 (a), AC-72 documented; QA-3 (b), the vulnerable Virus sprite is adjusted before merge. QA-INTERVENE-01 step 6 states the repeat-key rule. |
 | 2026-12-05 | QA-3: the vulnerable Virus was redesigned (`drawVirus` in `ui/dom/render/sprites.js`, unit tests in `test/ui/sprites.test.js`). QA-RENDER-01 step 4 describes the new look. |
 | 2026-12-05 | Added the *hosted* target (the deployed site) for QA-SANDBOX-02 and QA-BOOT-01. |
+| 2026-12-12 | The Virus team (rules 2.0.0): added QA-TEAM-01; QA-SANDBOX-01 step 10 expects 3 terminations per Virus; QA-RENDER-01 steps 2 to 4 and QA-INTERVENE-01 steps 3, 5 and 7 act on the Virus picked in GM Controls (Virus 1 by default). The example Virus is now "Team chaser (example)" (same id). |
