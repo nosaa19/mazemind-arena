@@ -171,7 +171,7 @@ describe('match record 0.2.0 (§G)', () => {
     expect(snap.recordFormatVersion).toBe(RECORD_FORMAT_VERSION);
     expect(snap.experimental).toBe(true);
     expect(snap.recordFormatVersion).toBe('0.2.0');
-    expect(snap.versions).toEqual({ api: '1.1.0', rules: '2.0.0', mapFormat: 1, prng: 'mulberry32-ctr/fmix32@1' });
+    expect(snap.versions).toEqual({ api: '2.0.0', rules: '2.0.0', mapFormat: 1, prng: 'mulberry32-ctr/fmix32@1' });
     expect(snap.seed).toBe(TEST_SEED);
     expect(Object.keys(snap.config)).toEqual(['initialLives', 'maxTicks', 'virusCount', 'virusSpeedPercent', 'virusReleaseTicks',
       'foodPoints', 'powerPelletsEnabled', 'pelletPoints', 'vulnerableTicks', 'virusCapturePoints', 'decisionTimeoutMs']);

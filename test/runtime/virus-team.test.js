@@ -3,6 +3,7 @@
 // teleport, freeze and manual control pick a Virus by index; the role view and metrics sum up the team.
 import { describe, expect, it } from 'vitest';
 import { deriveStreamKey } from '../../engine/index.js';
+import { playerColumn } from '../../ui/model/players.js';
 import { TEST_SEED } from '../support/configs.js';
 import { bootMessageOf, decideMessages } from '../support/fake-executor.js';
 import { createTestSession } from '../support/fake-time.js';
@@ -90,6 +91,11 @@ describe('one sandbox per Virus', () => {
     t.runUntilLifecycle('paused');
     const view = t.view().agents.virus;
     expect(view).toMatchObject({ status: 'fallback', reason: 'exception', virusIndex: 2 });
+    // Taking control of another Virus changes the status, not whose error it is.
+    t.session.setManual('virus', true, 0);
+    const steered = t.view().agents.virus;
+    expect(steered).toMatchObject({ status: 'manual', reason: 'exception', virusIndex: 2 });
+    expect(playerColumn('virus', steered).message).toBe('Virus 3: decideMove threw: Error: boom');
     t.session.stop();
   });
 });

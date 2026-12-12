@@ -1,4 +1,6 @@
-// SHARED — written by the orchestrator. Binding spec: docs/features/algorithm-battle-arena/02-planning/api-contract.md
+// SHARED contract. This file and engine/contract/constants.js hold the current shapes and constants; the student-facing
+// rules are in docs/algorithm-api.md. The original Phase 2 spec, which comments cite as "api-contract §…", is
+// docs/features/algorithm-battle-arena/02-planning/api-contract.md: the note at its top lists what has changed since.
 // JSDoc type definitions only. Consumers reference them as
 //   /** @typedef {import('../engine/contract/types.js').GameState} GameState */
 
@@ -147,11 +149,11 @@
  */
 
 // ---------------------------------------------------------------------------
-// Student observation v1.1 (§A.3) — keys in this order
+// Student observation v2 (§A.3) — keys in this order
 // ---------------------------------------------------------------------------
 
 /**
- * @typedef {object} ObservationV1
+ * @typedef {object} ObservationV2
  * @property {string} apiVersion
  * @property {Role} role
  * @property {number} tick
@@ -251,9 +253,9 @@
  * @typedef {ProtocolEnvelope & ({
  *   type: 'boot', mode: 'check' | 'game', studentKey: number, rngCheck: number,
  *   consoleLimits: { lines: number, chars: number },
- *   init: null | { observation: ObservationV1 & { reason: 'start' | 'recovered' } }
+ *   init: null | { observation: ObservationV2 & { reason: 'start' | 'recovered' } }
  * } | {
- *   type: 'decide', reqId: number, observation: ObservationV1
+ *   type: 'decide', reqId: number, observation: ObservationV2
  * })} HostMessage
  */
 
@@ -322,7 +324,8 @@
  * @property {'random' | 'loading' | 'ok' | 'fallback' | 'error' | 'disabled' | 'frozen' | 'manual' | 'sandbox_unavailable'} status
  * @property {FallbackReason | null} reason
  * @property {string | null} message   at most 500 characters
- * @property {number | null} virusIndex   the Virus that the status, reason and message are about; null for the Runner
+ * @property {number | null} virusIndex   the Virus that the reason and message are about; with no message, the one under
+ *   manual control; null for the Runner
  * @property {number | null} loadMs
  * @property {AgentMetrics} metrics   reset on Start and Restart
  * @property {string[]} diagnostics

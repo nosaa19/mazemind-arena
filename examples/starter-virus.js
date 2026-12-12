@@ -1,4 +1,4 @@
-// virus.js: a starting point for your own Virus team in MazeMind Arena (algorithm API 1.1).
+// virus.js: a starting point for your own Virus team in MazeMind Arena (algorithm API 2.0).
 //
 // The Viruses chase the Runner. A game has up to four Viruses, and every Virus runs its own copy of this file:
 // state.selfIndex tells you which one is deciding (0 for Virus 1, 1 for Virus 2, …), so you can give each Virus a

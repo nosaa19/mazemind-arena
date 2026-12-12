@@ -6,6 +6,11 @@
 > There is no database and no server. "Schema" here means in-memory structures, two public file formats
 > (map v1, the experimental record 0.1.0), and one browser `localStorage` namespace. Field-level shapes
 > are defined in `api-contract.md`. This document covers ownership, invariants, lifecycles, bounds and persistence.
+>
+> **Changed since (2026-12-12, PR #8, the Virus team):** in §2, `GameState.viruses[]` replaces `virus`, and each Virus
+> adds `vulnerable` and `releaseTick`. Viruses may share a cell with each other, never with the Runner. In §4, queue
+> entries and primitives for a Virus carry its `index`. In §5.3, there is one agent host per Virus. In §7, the record
+> is 0.2.0. The current shapes are in `engine/contract/types.js`; the full list is at the top of `api-contract.md`.
 
 ## Summary
 

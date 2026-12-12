@@ -512,7 +512,8 @@ export function createSession(options) {
   /**
    * A role's view. For the Virus it sums up every Virus of the game: Frozen only when all are frozen, Manual when
    * one is under manual control, otherwise the first Virus (by index) that is loading, has a persistent reason or
-   * fell back on its latest tick; `virusIndex` names that Virus (null when nothing is wrong, and for the Runner).
+   * fell back on its latest tick. `virusIndex` names the Virus that the reason and message are about, or, with no
+   * message, the one under manual control (null when there is neither, and for the Runner).
    */
   function agentView(role) {
     const h = selectionHost(role).getSnapshot();
@@ -557,7 +558,8 @@ export function createSession(options) {
           message = live[fellBack].last.message;
           virusIndex = fellBack;
         }
-        if (manual) virusIndex = manualIndex;
+        // The index belongs to the reason and message: naming the steered Virus here would blame it for another's error.
+        if (manual && message === null) virusIndex = manualIndex;
         if (role === 'runner') virusIndex = null;
       } else {
         status = h.verdict.status;

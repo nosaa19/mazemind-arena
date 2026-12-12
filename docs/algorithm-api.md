@@ -1,6 +1,6 @@
 # MazeMind Arena algorithm API
 
-**API version:** 1.1.0
+**API version:** 2.0.0
 
 This page is for students writing the algorithm that drives an agent in MazeMind Arena. There are two roles, and each is controlled by one JavaScript file:
 
@@ -46,7 +46,7 @@ Or start from a starter file: the Players panel's help line downloads a commente
 | `init(state)` | Optional, at the top level, in the same forms. See below. |
 | Top-level `return` | Allowed: it is not a syntax error, because your file runs as the body of a function. But it ends your top-level code there, *before* the step that picks up your top-level `decideMove` and `init`. The agent then uses the `decideMove` and `init` properties of the object you return. A bare `return;`, or a returned value without a `decideMove` function, gives `missing_function`. A `return` that does not run (for example inside an `if` that is false) changes nothing. |
 | Read once | `decideMove` and `init` are picked up when your top-level code finishes. Assigning a new function to `decideMove` later has no effect. |
-| Reserved names | `decideMove`, `init` and `Arena`. `Arena` is `undefined` in v1 (there is no helper library yet). Any platform global added later will be a configurable property. |
+| Reserved names | `decideMove`, `init` and `Arena`. `Arena` is `undefined` (there is no helper library yet). Any platform global added later will be a configurable property. |
 
 ### Loading a file
 
@@ -99,7 +99,7 @@ A well-formed move into a Wall or off the grid is **not** a fallback. The agent 
 
 | Field | Type | Meaning |
 |---|---|---|
-| `apiVersion` | string | `"1.1.0"` |
+| `apiVersion` | string | `"2.0.0"` |
 | `role` | `"runner"` or `"virus"` | The role that is deciding. |
 | `tick` | integer ≥ 0 | Ticks completed before this decision. The first decision has `0`. |
 | `maxTicks` | integer or `null` | The tick limit, or `null` when there is none. |
@@ -107,25 +107,25 @@ A well-formed move into a Wall or off the grid is **not** a fallback. The agent 
 | `height` | integer | Map height; fixed for the game. |
 | `map` | `string[height][width]` | `map[y][x]` is `"WALL"`, `"PATH"`, `"FOOD"` or `"POWER"`. Terrain only; the agents are not drawn in it. |
 | `self` | `{x, y}` | The deciding agent's position. |
-| `selfIndex` | integer or `null` | For a Virus, its index in `viruses` (0 for Virus 1, 1 for Virus 2, …). `null` for the Runner. *(1.1.0)* |
+| `selfIndex` | integer or `null` | For a Virus, its index in `viruses` (0 for Virus 1, 1 for Virus 2, …). `null` for the Runner. *(2.0.0)* |
 | `runner` | `{x, y}` | The Runner's position. |
-| `viruses` | `Array<{x, y, vulnerable, releaseInTicks, movesThisTick}>` | One entry per Virus, in index order. `vulnerable` is a boolean. `releaseInTicks` is how many ticks until that Virus may leave the spawn (0 once it has been released). `movesThisTick` is `false` when that Virus cannot move on this tick: it has not been released yet, or it is resting because of its speed. *(`releaseInTicks` and `movesThisTick`: 1.1.0)* |
+| `viruses` | `Array<{x, y, vulnerable, releaseInTicks, movesThisTick}>` | One entry per Virus, in index order. `vulnerable` is a boolean. `releaseInTicks` is how many ticks until that Virus may leave the spawn (0 once it has been released). `movesThisTick` is `false` when that Virus cannot move on this tick: it has not been released yet, or it is resting because of its speed. *(`releaseInTicks` and `movesThisTick`: 2.0.0)* |
 | `spawns` | `{runner: {x, y}, viruses: Array<{x, y}>}` | The current spawn cells, one Virus entry per Virus. The Viruses share one spawn cell, so every Virus entry is the same. |
 | `availableMoves` | `string[]` | The open directions for `self`, always in the order `UP`, `DOWN`, `LEFT`, `RIGHT`. A direction is blocked by a Wall or the grid edge, never by another agent. `STAY` is never listed and is always allowed. |
 | `score` | integer | The Runner's score. |
 | `remainingLives` | integer | The Runner's lives. |
 | `foodRemaining` | integer | Food plus Power Pellet cells left. |
 | `power` | `{enabled, vulnerableTicksRemaining}` | Whether power pellets are on, and how many ticks of vulnerability are left (0 when no Virus is vulnerable). |
-| `speed` | `{runnerPercent, virusPercent, virusReleaseTicks}` | The share of ticks on which each role moves (the Runner always 100), and the ticks between one Virus leaving the spawn and the next. For example 100, 75 and 8. *(1.1.0)* |
+| `speed` | `{runnerPercent, virusPercent, virusReleaseTicks}` | The share of ticks on which each role moves (the Runner always 100), and the ticks between one Virus leaving the spawn and the next. For example 100, 75 and 8. *(2.0.0)* |
 | `limits` | `{decisionTimeoutMs, initTimeoutMs}` | For example 50 and 2,000. |
-| `lastAction` | `{action, source}` or `null` | Your own resolved action on the previous tick, with its source (`"algorithm"`, `"fallback"`, `"manual"` or `"frozen"`); `null` on tick 0. |
+| `lastAction` | `{action, source}` or `null` | Your own resolved action on the previous tick, with its source (`"algorithm"`, `"fallback"`, `"manual"`, `"frozen"` or `"resting"`); `null` on tick 0. After a tick on which a Virus could not move, this is `STAY` from `"resting"`, not its last real move; keep that in a top-level variable if you need it. |
 | `reason` | `"start"` or `"recovered"` | **Only** in the object passed to `init`. |
 
 Example: the Runner's observation at tick 0 on a 7×5 map, with the default settings. All four Viruses are still on their spawn, and none moves on tick 0: at 75% speed, tick 0 is a resting tick.
 
 ```json
 {
-  "apiVersion": "1.1.0", "role": "runner", "tick": 0, "maxTicks": 3000, "width": 7, "height": 5,
+  "apiVersion": "2.0.0", "role": "runner", "tick": 0, "maxTicks": 3000, "width": 7, "height": 5,
   "map": [
     ["WALL","WALL","WALL","WALL","WALL","WALL","WALL"],
     ["WALL","FOOD","FOOD","POWER","FOOD","FOOD","WALL"],
@@ -205,7 +205,7 @@ The distance **ignores walls**, so an agent can land in a sealed pocket that it 
 
 ## Power pellets
 
-Power pellets are **on by default** (since 1.1.0); the GM can turn them off in Settings.
+Power pellets are **on by default** (since 2.0.0); the GM can turn them off in Settings.
 
 - **Off:** a Power Pellet is ordinary Food and scores the food points.
 - **On:** eating a pellet scores the pellet points and makes **every** Virus vulnerable for the configured number of ticks (40 by default). Eating another pellet resets the timer to the full duration and makes every Virus vulnerable again.
@@ -215,7 +215,7 @@ Power pellets are **on by default** (since 1.1.0); the GM can turn them off in S
 
 ## Action sources and fallback reasons
 
-Every resolved action has exactly one source: `algorithm`, `fallback`, `manual`, `frozen` or `resting` (a Virus that cannot move this tick; *1.1.0*). Only `algorithm` actions count towards your metrics (decisions, decision time and invalid moves). GM manual moves are counted separately. Frozen and resting ticks count nowhere. The Virus metrics in the Players panel add up all the Viruses, since they all run your one file.
+Every resolved action has exactly one source: `algorithm`, `fallback`, `manual`, `frozen` or `resting` (a Virus that cannot move this tick; *2.0.0*). Only `algorithm` actions count towards your metrics (decisions, decision time and invalid moves). GM manual moves are counted separately. Frozen and resting ticks count nowhere. The Virus metrics in the Players panel add up all the Viruses, since they all run your one file.
 
 When your algorithm cannot provide a move, the **fallback** chooses one: a seeded random choice among `availableMoves` (`STAY` if none is open). It is recorded with one of these reasons. The list is complete.
 
@@ -353,7 +353,7 @@ These were found by the sandbox spike in Chrome 157, Edge 158, Firefox 160 and S
 
 ## Limits and roadmap
 
-- There is one Runner and a team of **one to four Viruses** that share one spawn cell. Separate spawn cells per Virus would need a new map format. Multiple Runners would be API version 2.
+- There is one Runner and a team of **one to four Viruses** that share one spawn cell. Separate spawn cells per Virus would need a new map format. Multiple Runners would be a new major version of the API.
 - Line numbers in error messages are your file's own line numbers. An error the browser reports after the end of your file, typically a missing `}`, is shown on your last line.
 - The future server may expose fewer globals than a browser. Use only the guaranteed ones.
 
@@ -383,5 +383,9 @@ The API follows semantic versioning. The version above is also in every observat
 
 ## Changelog
 
-- 1.1.0 — the Virus team (rules 2.0.0): up to four Viruses, each running its own copy of the Virus file; Viruses slower than the Runner and released one at a time. New fields `selfIndex`, `viruses[i].releaseInTicks`, `viruses[i].movesThisTick` and `speed`; new action source `resting`. Power pellets are on by default. `viruses` has one entry per Virus, so read your own Virus as `state.viruses[state.selfIndex]` rather than `state.viruses[0]`.
+- 2.0.0 — the Virus team (rules 2.0.0): up to four Viruses, slower than the Runner and released one at a time, each running its own copy of the Virus file. Power pellets are on by default. New fields `selfIndex`, `viruses[i].releaseInTicks`, `viruses[i].movesThisTick` and `speed`; new action source `resting`. This is a major version because a file written for 1.0.0 still loads, but may play wrongly. Check it for these:
+  - **A Virus reading itself as `state.viruses[0]`.** That is now Virus 1, whichever Virus is deciding. Use `state.viruses[state.selfIndex]`, above all for `vulnerable`: otherwise Viruses 2 to 4 follow Virus 1's flag, and can chase the Runner when they should run away.
+  - **A Runner that looks at `state.viruses[0]` only.** Loop over `state.viruses`: every Virus can catch you.
+  - **Counting ticks by counting calls.** `decideMove` is not called on a Virus's resting ticks. Use `state.tick`.
+  - **Keeping a direction with `state.lastAction`.** After a resting tick it is `STAY` from `"resting"`. Store your last move in a top-level variable instead.
 - 1.0.0 — initial version

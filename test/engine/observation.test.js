@@ -1,4 +1,4 @@
-// Observation schema v1.1 (Reference A; api-contract §A.3; AC-21, AC-22) and availableMoves.
+// Observation schema v2 (Reference A; api-contract §A.3; AC-21, AC-22) and availableMoves.
 import { describe, expect, it } from 'vitest';
 import {
   API_VERSION, availableMoves, buildObservation, createGameState, defaultConfig, INIT_TIMEOUT_MS, MOVE_ACTIONS, TILES,
@@ -23,7 +23,7 @@ describe('buildObservation (§A.3)', () => {
     // Virus moves on it.
     const virus = (releaseInTicks) => ({ x: 5, y: 3, vulnerable: false, releaseInTicks, movesThisTick: false });
     expect(buildObservation(state, 'runner', defaultConfig(), { lastAction: null })).toEqual({
-      apiVersion: '1.1.0', role: 'runner', tick: 0, maxTicks: 3000, width: 7, height: 5,
+      apiVersion: '2.0.0', role: 'runner', tick: 0, maxTicks: 3000, width: 7, height: 5,
       map: [
         ['WALL', 'WALL', 'WALL', 'WALL', 'WALL', 'WALL', 'WALL'],
         ['WALL', 'FOOD', 'FOOD', 'POWER', 'FOOD', 'FOOD', 'WALL'],

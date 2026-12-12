@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  ACTIONS, API_VERSION, buildObservation, CONSOLE_CHARS_PER_LINE, CONSOLE_LINES_PER_TICK, createGameState, defaultConfig,
+  ACTION_SOURCES, ACTIONS, API_VERSION, buildObservation, CONSOLE_CHARS_PER_LINE, CONSOLE_LINES_PER_TICK, createGameState, defaultConfig,
   FALLBACK_REASONS, MAX_STUDENT_FILE_BYTES, parseMapFile, PRNG_ID, RULES_VERSION, STREAMS,
 } from '../../engine/index.js';
 import { BLOCKED_GLOBALS, REMOVED_GLOBALS } from '../support/vm-executor.js';
@@ -70,6 +70,15 @@ describe('docs/algorithm-api.md (AC-32)', () => {
     expect(JSON.parse(example[1])).toEqual(observation);
   });
 
+  it('lists every action source where a student meets one: in lastAction and in the sources section', () => {
+    const row = section('The observation').split('\n').find((line) => line.startsWith('| `lastAction` |'));
+    const sources = section('Action sources and fallback reasons');
+    for (const source of ACTION_SOURCES) {
+      expect(row, source).toContain(`"${source}"`);
+      expect(sources, source).toContain(`\`${source}\``);
+    }
+  });
+
   it('names every action, every fallback reason, and every removed and blocked global', () => {
     for (const action of ACTIONS) expect(section('Actions')).toContain(`| \`"${action}"\` |`);
     const reasons = [...section('Action sources and fallback reasons').matchAll(/^\| `(\w+)` \|/gm)].map((m) => m[1]);
@@ -89,7 +98,7 @@ describe('docs/algorithm-api.md (AC-32)', () => {
     expect(section('The file contract')).toContain(`${MAX_STUDENT_FILE_BYTES.toLocaleString('en-US')} bytes`);
     expect(section('The file contract')).toContain('ES modules are not supported');
     expect(section('Console output')).toContain(`${CONSOLE_LINES_PER_TICK} lines per agent per tick, and ${CONSOLE_CHARS_PER_LINE} characters per line`);
-    expect(section('Limits and roadmap')).toMatch(/\*\*one to four Viruses\*\*[\s\S]*Multiple Runners would be API version 2/);
+    expect(section('Limits and roadmap')).toMatch(/\*\*one to four Viruses\*\*[\s\S]*Multiple Runners would be a new major version/);
     expect(section('How a tick is resolved')).toMatch(/### The Virus team[\s\S]*`speed\.virusReleaseTicks`[\s\S]*`speed\.virusPercent`/);
     expect(section('Versioning')).toMatch(/\*\*Major:\*\*[\s\S]*\*\*Minor:\*\* adding a field/);
   });

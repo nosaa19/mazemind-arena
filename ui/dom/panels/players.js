@@ -93,7 +93,7 @@ export function mountPlayers(container, ctx) {
       parts.push(el('span', { text: 'Download a starter that moves at random: ' }), ...downloads,
         el('span', { text: '. Edit it, then use “Load .js…” to play your version. ' }));
     }
-    parts.push(el('span', { text: 'How to write one: ' }), docs, el('span', { text: '.' }));
+    parts.push(el('span', { text: 'How to write one: ' }), docs);
     return el('p', { class: 'pickers-help' }, parts);
   }
 

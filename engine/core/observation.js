@@ -1,9 +1,9 @@
-// Observation schema v1.1 (Reference A; api-contract §A.3; AC-21, AC-22; rules 2.0.0).
+// Observation schema v2 (Reference A; api-contract §A.3; AC-21, AC-22; rules 2.0.0).
 //
 // Every call builds a fresh plain-JSON object (JSON round trip deep-equals it), with keys in the §A.3 order,
 // so a student mutating their copy affects nothing. `reason` is added by the runtime only for `init`.
-// API 1.1.0 is additive over 1.0.0: `selfIndex`, the per-Virus `releaseInTicks` and `movesThisTick`, and `speed`.
-// `viruses` now has one entry per Virus.
+// API 2.0.0 adds `selfIndex`, the per-Virus `releaseInTicks` and `movesThisTick`, and `speed`, and `viruses` has one
+// entry per Virus. It is a major version because a 1.0.0 Virus file may read `viruses[0]` as itself.
 import { ACTION_DELTAS, API_VERSION, INIT_TIMEOUT_MS, MOVE_ACTIONS } from '../contract/constants.js';
 import { charToTile, countFood, isOpen } from './map.js';
 import { agentOf } from './state.js';
@@ -35,7 +35,7 @@ export function availableMoves(state, role, index = 0) {
  * @param {import('../contract/types.js').GameConfig} config
  * @param {{ lastAction?: import('../contract/types.js').LastAction | null, index?: number }} [extras]
  *   `index` is the deciding Virus (0 for the Runner)
- * @returns {import('../contract/types.js').ObservationV1}
+ * @returns {import('../contract/types.js').ObservationV2}
  */
 export function buildObservation(state, role, config, extras) {
   const index = extras !== undefined && extras !== null && extras.index !== undefined ? extras.index : 0;

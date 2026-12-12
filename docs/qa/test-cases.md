@@ -277,7 +277,7 @@ Players status and the Event Log reason match `test/fixtures/agents/README.md`.
 
 | Area | Legacy | ACs | Targets | Viewports | Status | Driver |
 |---|---|---|---|---|---|---|
-| TEAM | — | rules 2.0.0 (API 1.1.0) | dev, preview | 1280×720; 1280×600 (re-confirm) | active | — (manual) |
+| TEAM | — | rules 2.0.0 (API 2.0.0) | dev, preview | 1280×720; 1280×600 (re-confirm) | active | — (manual) |
 
 | # | Step and expected result | Automation |
 |---|---|---|

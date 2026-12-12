@@ -763,8 +763,11 @@ a {
   height: 12px;
 }
 
+/* Kept on one line, so its focus ring is one box and not two pieces across a line break. */
 .help-link {
+  display: inline-block;
   color: var(--accent);
+  white-space: nowrap;
 }
 
 .status-dot {

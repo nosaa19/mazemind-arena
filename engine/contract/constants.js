@@ -1,6 +1,8 @@
-// SHARED — written by the orchestrator. Binding spec: docs/features/algorithm-battle-arena/02-planning/api-contract.md
+// SHARED contract. This file and engine/contract/types.js hold the current shapes and constants; the student-facing
+// rules are in docs/algorithm-api.md. The original Phase 2 spec, which comments cite as "api-contract §…", is
+// docs/features/algorithm-battle-arena/02-planning/api-contract.md: the note at its top lists what has changed since.
 const f = Object.freeze;
-export const API_VERSION = '1.1.0';
+export const API_VERSION = '2.0.0';
 export const RULES_VERSION = '2.0.0';
 export const MAP_FORMAT_VERSION = 1;
 export const RECORD_FORMAT_VERSION = '0.2.0';

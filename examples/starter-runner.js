@@ -1,4 +1,4 @@
-// runner.js: a starting point for your own Runner in MazeMind Arena (algorithm API 1.1).
+// runner.js: a starting point for your own Runner in MazeMind Arena (algorithm API 2.0).
 //
 // The Runner collects food and avoids the Viruses. The game calls decideMove(state) once per tick, and you return
 // one of "UP", "DOWN", "LEFT", "RIGHT" or "STAY". This starter only makes a random move; replace it with your own

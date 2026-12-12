@@ -1,4 +1,4 @@
-// Team chaser: an example Virus for the MazeMind Arena algorithm API v1.1 (docs/algorithm-api.md).
+// Team chaser: an example Virus for the MazeMind Arena algorithm API v2 (docs/algorithm-api.md).
 //
 // Every Virus of the team runs its own copy of this file; `state.selfIndex` says which Virus is deciding. The copies
 // cannot talk to each other, but they all run the same code on the same observation, so each Virus can work out what
