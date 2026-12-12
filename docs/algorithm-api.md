@@ -186,7 +186,7 @@ Some consequences of these rules:
 - **Release:** all Viruses start on the map's one Virus spawn. Virus 1 may move at once; each next Virus waits `speed.virusReleaseTicks` more ticks (8 by default, one second at 1×). After the Runner is captured, the release starts again from the next tick. `viruses[i].releaseInTicks` counts down to 0.
 - **Speed:** a Virus moves on `speed.virusPercent` of the ticks (75 by default); the Runner moves on every tick. The moves are spread evenly: tick `t` is a moving tick when `floor((t + 1) × p / 100) > floor(t × p / 100)`. At 75 the Viruses rest on ticks 0, 4, 8, … and move on the other three of every four. All Viruses rest on the same ticks.
 - **Resting ticks:** on a tick when a Virus cannot move, its `decideMove` is not called, so it also does not see that tick's observation. The Runner can see which Viruses will move this tick in `viruses[i].movesThisTick`.
-- **GM controls** (teleport, freeze, manual control) act on one Virus at a time. Only one agent is under manual control at a time. A Virus under manual control still moves only on its moving ticks.
+- **GM controls** (teleport, freeze, manual control) act on one Virus at a time. Only one agent is under manual control at a time. A Virus under manual control still moves only on its moving ticks. A steered agent remembers the GM's last direction: it keeps going and turns at the first opening.
 
 ### When an agent is moved for you
 

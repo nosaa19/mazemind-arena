@@ -93,7 +93,7 @@ export function mountMaze(container, ctx) {
   let rejectionSeq = null;
   let rejectionUntil = 0;
   let liveToggle = false;
-  /** Log events since the last snapshot: capture, teleport and displacement snap instead of tweening. */
+  /** Log events since the last snapshot: a capture, a teleport and a displacement are jumps, not walks. */
   const events = [];
   ctx.onEvents((batch) => events.push(...batch));
 

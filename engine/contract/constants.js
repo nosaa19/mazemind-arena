@@ -67,7 +67,8 @@ export const ANNOUNCE_MIN_INTERVAL_MS = 1000;
 export const CONSOLE_LINES_PER_TICK = 5;
 export const CONSOLE_CHARS_PER_LINE = 200;
 export const ERROR_MESSAGE_MAX_LENGTH = 500;
-export const TWEEN_MAX_MS = 100;
+/** Once the game stops running (Paused, a Step, Ended), a move still being drawn finishes within this time. */
+export const MOTION_SETTLE_MS = 100;
 export const PAUSE_ACK_MAX_MS = 100;
 export const PANEL_LATENCY_MAX_MS = 250;
 export const METRIC_REFRESH_HZ = 4;

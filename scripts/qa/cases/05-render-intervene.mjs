@@ -180,7 +180,8 @@ async function intervene(ctx) {
   // 8 AZERTY: the physical W key prints "z"; P still pauses by its printed letter
   await p.click('canvas.maze-canvas'); await sleep(100);
   const d0 = (await gm(/direction|steer/i)).length;
-  await p.key('z', { code: 'KeyW', keyCode: 90 }); await sleep(250);
+  // The game runs at 0.5× here, so a key can wait a whole 250 ms tick before its row appears.
+  await p.key('z', { code: 'KeyW', keyCode: 90 }); await sleep(600);
   const rowZ = (await gm(/direction|steer/i)).slice(d0).map((r) => r.text);
   ctx.ok('8', rowZ.length === 1 && /UP/i.test(rowZ[0]), `key "z" with code KeyW → ${JSON.stringify(rowZ)}`);
   ctx.add('8-note', 'note', 'AZERTY simulated by sending key "z" with code KeyW (what an AZERTY layout produces); switching the OS layout is not possible in headless mode');

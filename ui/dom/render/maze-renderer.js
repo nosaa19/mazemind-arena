@@ -4,15 +4,15 @@
 //   1. the cached tile layer (redrawn cell by cell when tiles change);
 //   2. the overlays: pending queued edits (dashed), the stroke preview, rejected cells, the hover cell and the
 //      grid cursor;
-//   3. the agents, tweened between render snapshots and snapped on jumps (ui/model/render-snapshot.js).
+//   3. the agents, gliding from cell to cell at a steady pace and snapped on jumps (ui/model/motion.js).
 // Animation frames only paint; the game is never advanced here. Every frame runs inside try/catch: a frame that
 // throws is reported through onError (the app logs one System `render_error`) and the next frame draws normally.
 // Nothing flashes: every overlay is steady while it is shown.
-import { agentDrawPosition, isTweening } from '../../model/render-snapshot.js';
+import { createMotion } from '../../model/motion.js';
 import {
   drawBadge, drawCountdownRing, drawFrozenFrame, drawManualArrows, drawRunner, drawVirus, VIRUS_COLORS,
 } from './sprites.js';
-import { createTileLayer, TILE_COLORS } from './tiles.js';
+import { createTileLayer, drawTile, TILE_COLORS } from './tiles.js';
 
 const OVERLAY = Object.freeze({
   pending: '#ffcc33',
@@ -48,9 +48,7 @@ const PREVIEW_FILL = Object.freeze({
 export function createMazeRenderer(canvas, { onError = () => {} } = {}) {
   const g = canvas.getContext('2d', { alpha: false });
   const tiles = createTileLayer(canvas.ownerDocument);
-  let lastSerial = null;
-  let tweenStart = 0;
-  const heading = { runner: 'RIGHT' };
+  const motion = createMotion();
 
   function outline(x, y, s, color, width, dash = null) {
     g.save();
@@ -107,8 +105,11 @@ export function createMazeRenderer(canvas, { onError = () => {} } = {}) {
     }
   }
 
-  function drawAgents(snapshot, s, elapsed) {
+  function drawAgents(snapshot, s, now) {
     if (snapshot.agents === null) return;
+    // The game takes the food when the Runner sets off for it; on screen it stays until the Runner is there.
+    const meal = motion.uneaten(now);
+    if (meal !== null) drawTile(g, meal.tile, meal.x, meal.y, s);
     const power = snapshot.power;
     const { runner, viruses } = snapshot.agents;
     // Viruses first, the highest index at the bottom, so Virus 1 and then the Runner are on top.
@@ -116,16 +117,15 @@ export function createMazeRenderer(canvas, { onError = () => {} } = {}) {
       .concat([{ role: 'runner', agent: runner, index: 0 }]);
     const labelled = viruses.length > 1;
     for (const { role, agent, index } of order) {
-      const at = agentDrawPosition(snapshot, role, elapsed, index);
-      if (role === 'runner' && agent.manual && agent.manualDirection !== null && agent.manualDirection !== 'STAY') {
-        heading.runner = agent.manualDirection;
-      }
+      const at = motion.position(role, now, index);
+      const vulnerable = agent.vulnerable || (role === 'virus' && motion.beingCaught(index, now));
       if (agent.frozen) drawFrozenFrame(g, at.x, at.y, s);
       if (role === 'runner') {
-        drawRunner(g, at.x, at.y, s, { heading: heading.runner });
+        // The chevron shows where the Runner is going; the steering arrows show where the GM wants it to go.
+        drawRunner(g, at.x, at.y, s, { heading: motion.facing('runner', now) ?? 'RIGHT' });
       } else {
         drawVirus(g, at.x, at.y, s, {
-          vulnerable: agent.vulnerable, color: VIRUS_COLORS[index % VIRUS_COLORS.length], label: labelled ? index + 1 : null,
+          vulnerable, color: VIRUS_COLORS[index % VIRUS_COLORS.length], label: labelled ? index + 1 : null,
         });
       }
       if (agent.manual) drawManualArrows(g, at.x, at.y, s, agent.manualDirection ?? 'STAY');
@@ -138,20 +138,9 @@ export function createMazeRenderer(canvas, { onError = () => {} } = {}) {
     }
   }
 
-  /** The Runner's chevron points where it last moved (a Virus has no heading). */
-  function updateHeadings(snapshot) {
-    if (snapshot.agents === null) return;
-    const a = snapshot.agents.runner;
-    const dx = a.x - a.fromX;
-    const dy = a.y - a.fromY;
-    if (a.jump || (dx === 0 && dy === 0)) return;
-    if (Math.abs(dx) >= Math.abs(dy)) heading.runner = dx > 0 ? 'RIGHT' : 'LEFT';
-    else heading.runner = dy > 0 ? 'DOWN' : 'UP';
-  }
-
   return {
     /**
-     * Paints one frame. Returns true while a tween is still moving (the view asks for another frame).
+     * Paints one frame. Returns true while anything still moves (the view asks for another frame).
      * @param {{ snapshot: import('../../model/render-snapshot.js').RenderSnapshot,
      *           layout: import('../../model/layout.js').MazeLayout, now: number, overlays: MazeOverlays }} frame
      */
@@ -164,17 +153,12 @@ export function createMazeRenderer(canvas, { onError = () => {} } = {}) {
         g.imageSmoothingEnabled = false;
         g.drawImage(tiles.canvas, 0, 0);
         drawOverlays(s, overlays);
-        if (snapshot.motionSerial !== lastSerial) {
-          lastSerial = snapshot.motionSerial;
-          tweenStart = now;
-          updateHeadings(snapshot);
-        }
-        const elapsed = now - tweenStart;
-        drawAgents(snapshot, s, elapsed);
+        motion.update(snapshot, now);
+        drawAgents(snapshot, s, now);
         if (overlays.cursor !== null) {
           outline(overlays.cursor.x, overlays.cursor.y, s, OVERLAY.cursor, Math.max(2, Math.round(s / 6)), [Math.max(2, s / 4), Math.max(2, s / 8)]);
         }
-        return isTweening(snapshot, elapsed);
+        return motion.moving(now);
       } catch (error) {
         onError(error);
         return false;
