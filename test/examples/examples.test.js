@@ -7,8 +7,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { END_REASONS } from '../../engine/index.js';
-import { STANDARD_TEST_CONFIG } from '../support/configs.js';
+import { buildObservation, END_REASONS } from '../../engine/index.js';
+import { ONE_VIRUS, STANDARD_TEST_CONFIG } from '../support/configs.js';
+import { makeState } from '../support/engine-game.js';
 import { createVmTestSession } from '../support/vm-executor.js';
 
 const REPO_ROOT = new URL('../../', import.meta.url);
@@ -77,6 +78,36 @@ describe('each example against the fallback, standard test config (AC-33)', () =
     expect(runner.game.score).toBeGreaterThan(0);
     const virus = playAgainstFallback(CATALOG.find((e) => e.role === 'virus')).view();
     expect(virus.agents.virus.metrics.captures).toBeGreaterThan(0);
+  });
+});
+
+describe('the example Virus runs away while it is vulnerable', () => {
+  const load = () => new Function(`${readFileSync(new URL('examples/virus.js', REPO_ROOT), 'utf8')}\nreturn decideMove;`)();
+  const config = { ...STANDARD_TEST_CONFIG.config, ...ONE_VIRUS };
+  const STEP = { UP: [0, -1], DOWN: [0, 1], LEFT: [-1, 0], RIGHT: [1, 0], STAY: [0, 0] };
+  const { rows } = STANDARD_TEST_CONFIG.map;
+
+  it('keeps moving on the far side, without turning back at every step or parking in a corner', () => {
+    const decide = load();
+    let virus = [19, 1];
+    const cells = [virus];
+    for (let tick = 0; tick < 60; tick += 1) {
+      const move = decide(buildObservation(makeState({ rows, runner: [1, 19], virus, powerTicks: 40, tick }), 'virus', config));
+      expect(move).not.toBe('STAY');
+      virus = [virus[0] + STEP[move][0], virus[1] + STEP[move][1]];
+      cells.push(virus);
+    }
+    const turnsBack = cells.filter((c, i) => i >= 2 && c.join() === cells[i - 2].join()).length;
+    expect(turnsBack).toBeLessThan(6); // only at dead ends
+    expect(new Set(cells.map((c) => c.join())).size).toBeGreaterThan(10);
+  });
+
+  it('runs straight away from a Runner that is close, and stays when it is cornered', () => {
+    const corridor = ['#########', '#_______#', '#########'];
+    const at = (runner, virus) => load()(buildObservation(makeState({ rows: corridor, runner: [runner, 1], virus: [virus, 1], powerTicks: 40 }), 'virus', config));
+    expect(at(2, 4)).toBe('RIGHT');
+    expect(at(6, 4)).toBe('LEFT');
+    expect(at(5, 7)).toBe('STAY');
   });
 });
 

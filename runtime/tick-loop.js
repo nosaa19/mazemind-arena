@@ -11,12 +11,15 @@
 // Everything is synchronous and driven by the injected scheduler and the hosts' callbacks (ADR-008). Stop and
 // Restart are plain synchronous state changes; `alive` and per-boundary tokens make every stale callback a no-op.
 import { BASE_TICKS_PER_SECOND } from '../engine/contract/constants.js';
-import { buildObservation, countFood, createGameState, fallbackAction, resolveTick, virusMoves } from '../engine/index.js';
+import {
+  availableMoves, buildObservation, countFood, createGameState, fallbackAction, resolveTick, virusMoves,
+} from '../engine/index.js';
 import { createAuthoredMap } from './authored-map.js';
 import { engineEventToLog } from './log-events.js';
 import { createAgentMetrics, createTickRate } from './metrics.js';
 import { applyQueuedIntervention, createInterventionQueue } from './queue.js';
 import { createMatchRecord } from './record.js';
+import { steer } from './steering.js';
 
 /** Milliseconds between tick starts at `speed` (AC-11). */
 export function tickIntervalMs(speed) {
@@ -56,7 +59,9 @@ export function createGameLoop({
   const tickRate = createTickRate();
   /** seq → appliedCells of each applied stroke or fill (the undo source). */
   const appliedStrokes = new Map();
+  /** Per slot: the direction the GM wants, and the last manual move, which the agent keeps up until it can turn. */
   const manualDirection = slots.map(() => 'STAY');
+  const manualHeading = slots.map(() => 'STAY');
   const slotOf = (role, index = 0) => (role === 'runner' ? 0 : 1 + index);
 
   let lifecycle = 'running';
@@ -130,7 +135,10 @@ export function createGameLoop({
     if (result.mapCells !== null) authored.applyCells(result.mapCells);
     if (result.spawnMove !== null) authored.applySpawn(result.spawnMove.role, result.spawnMove.x, result.spawnMove.y);
     if (result.manualDirection !== null) {
-      manualDirection[slotOf(result.manualDirection.role, result.manualDirection.index)] = result.manualDirection.action;
+      const i = slotOf(result.manualDirection.role, result.manualDirection.index);
+      manualDirection[i] = result.manualDirection.action;
+      // STAY is a stop (Space, or control just taken), so there is no heading to keep up after it.
+      if (manualDirection[i] === 'STAY') manualHeading[i] = 'STAY';
     }
     emit('gm', result.gm.type, result.gm.payload, where());
     emitEngineEvents(result.engineEvents);
@@ -220,7 +228,8 @@ export function createGameLoop({
       } else if (slot.role === 'virus' && !virusMoves(state, slot.index, config)) {
         decisions[i] = Object.freeze({ action: 'STAY', source: 'resting', reason: null });
       } else if (agentState(slot).manual) {
-        decisions[i] = Object.freeze({ action: manualDirection[i], source: 'manual', reason: null });
+        manualHeading[i] = steer(availableMoves(state, slot.role, slot.index), manualDirection[i], manualHeading[i]);
+        decisions[i] = Object.freeze({ action: manualHeading[i], source: 'manual', reason: null });
       } else {
         const resolution = slot.host.request(observationFor(slot), (r) => onResolved(token, i, r));
         if (resolution !== null) setDecision(i, resolution);

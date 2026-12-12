@@ -13,8 +13,9 @@
 // the Runner from different sides, instead of queueing up behind each other. When its teammates block every path, a
 // Virus chases by the plain shortest path.
 //
-// While it is vulnerable (power pellets are on and the Runner ate one), a Virus does the opposite and moves to the
-// reachable cell furthest from the Runner. If the Runner cannot be reached at all, it stays.
+// While it is vulnerable (power pellets are on and the Runner ate one), a Virus runs away: straight away from a Runner
+// that is close, and otherwise it keeps roaming the far side of the maze, without turning back, so it is a moving
+// target. If the Runner cannot be reached at all, it stays.
 //
 // It uses only the documented API: decideMove(state), the observation fields and the five action strings.
 
@@ -56,11 +57,17 @@ function distancesFromRunner(state, blocked) {
   return distance;
 }
 
+/** A Runner this many steps away, or fewer, is close. */
+const CLOSE = 5;
+
+/** The cell this Virus was on at its last decision, so that it does not turn back while it roams. */
+let cameFrom = null;
+
 /**
- * The step from `at` that brings a Virus closest to the Runner (or furthest, when fleeing), or null when the Runner
- * cannot be reached from `at`. The step is `{action, x, y}`; STAY when no move helps.
+ * The step from `at` that brings a Virus closest to the Runner, or null when the Runner cannot be reached from `at`.
+ * The step is `{action, x, y}`; STAY when no move helps.
  */
-function bestStep(state, at, distance, flee) {
+function bestStep(state, at, distance) {
   const here = distance[at.y * state.width + at.x];
   if (here === -1) return null;
   let best = { action: 'STAY', x: at.x, y: at.y };
@@ -70,7 +77,7 @@ function bestStep(state, at, distance, flee) {
     const y = at.y + step.dy;
     const d = distance[y * state.width + x];
     if (d === -1) continue;
-    if (flee ? d > bestDistance : d < bestDistance) {
+    if (d < bestDistance) {
       best = { action: step.action, x, y };
       bestDistance = d;
     }
@@ -88,17 +95,28 @@ function chaseStep(state, index, claimed) {
   state.viruses.forEach((virus, other) => {
     if (other !== index && (virus.x !== at.x || virus.y !== at.y)) blocked.add(virus.y * state.width + virus.x);
   });
-  const step = bestStep(state, at, distancesFromRunner(state, blocked), false);
+  const step = bestStep(state, at, distancesFromRunner(state, blocked));
   if (step !== null && step.action !== 'STAY') return step;
-  return bestStep(state, at, distancesFromRunner(state, new Set()), false);
+  return bestStep(state, at, distancesFromRunner(state, new Set()));
 }
 
-function decideMove(state) {
-  const me = state.viruses[state.selfIndex];
-  if (me.vulnerable) {
-    const step = bestStep(state, state.self, distancesFromRunner(state, new Set()), true);
-    return step === null ? 'STAY' : step.action;
-  }
+/** The fleeing move: to the neighbour furthest from the Runner; while the Runner is not close, never back. */
+function fleeAction(state) {
+  const distance = distancesFromRunner(state, new Set());
+  const distanceAt = (x, y) => distance[y * state.width + x];
+  const here = distanceAt(state.self.x, state.self.y);
+  if (here === -1) return 'STAY';
+  const steps = openSteps(state, state.self).map((step) => ({ action: step.action, x: state.self.x + step.dx, y: state.self.y + step.dy }));
+  const onward = steps.filter((step) => cameFrom === null || step.x !== cameFrom.x || step.y !== cameFrom.y);
+  // Close: any way out will do, and a cornered Virus stays. Not close, or a dead end behind it: keep moving.
+  const choices = here > CLOSE && onward.length > 0 ? onward : steps;
+  let best = null;
+  for (const step of choices) if (best === null || distanceAt(step.x, step.y) > distanceAt(best.x, best.y)) best = step;
+  if (best === null || (here <= CLOSE && distanceAt(best.x, best.y) < here)) return 'STAY';
+  return best.action;
+}
+
+function chaseAction(state) {
   // Work out the steps of the Viruses before this one (the same code would choose them), and keep off their cells.
   const claimed = new Set();
   for (let index = 0; index < state.selfIndex; index += 1) {
@@ -109,4 +127,10 @@ function decideMove(state) {
   }
   const step = chaseStep(state, state.selfIndex, claimed);
   return step === null ? 'STAY' : step.action;
+}
+
+function decideMove(state) {
+  const action = state.viruses[state.selfIndex].vulnerable ? fleeAction(state) : chaseAction(state);
+  cameFrom = state.self;
+  return action;
 }

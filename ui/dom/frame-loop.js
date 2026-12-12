@@ -2,7 +2,7 @@
 // paints at most once per animation frame, and only when something changed. Animation frames only paint: game
 // ticks are driven by the runtime's scheduler, never from here (AC-11).
 //
-// render(now) returns true to ask for another frame (a throttled metric still waiting, a tween in progress).
+// render(now) returns true to ask for another frame (a throttled metric still waiting, an agent still moving).
 
 /**
  * @param {(now: number) => boolean | void} render
