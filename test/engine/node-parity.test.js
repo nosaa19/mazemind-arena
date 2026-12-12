@@ -19,16 +19,28 @@ const KNOWN_ANSWERS = [
   { seed: 0, stream: 'virus.fallback', key: 0x1396dbfb, values: [1726243417, 3780738679, 1358161132], unit0: 0.4019223658833653 },
   { seed: 0, stream: 'runner.student', key: 0x5af8808e, values: [2258026330, 4209176785, 654755520], unit0: 0.525737723801285 },
   { seed: 0, stream: 'virus.student', key: 0x4d3f374e, values: [3806993740, 998867601, 204581935], unit0: 0.8863848028704524 },
+  { seed: 0, stream: 'virus2.fallback', key: 0xde5b4a56, values: [377769307, 201062739, 311178911], unit0: 0.08795627090148628 },
+  { seed: 0, stream: 'virus2.student', key: 0x0761925e, values: [3281492740, 1662286746, 2282823745], unit0: 0.7640320667997003 },
+  { seed: 0, stream: 'virus3.fallback', key: 0x9cee9c52, values: [2834617035, 3503097185, 4190983977], unit0: 0.6599857087712735 },
+  { seed: 0, stream: 'virus3.student', key: 0x01587000, values: [5498316, 3807086006, 1021089219], unit0: 0.0012801764532923698 },
+  { seed: 0, stream: 'virus4.fallback', key: 0xbbb9e2a7, values: [1074600295, 3784735656, 2609120142], unit0: 0.2501998783554882 },
+  { seed: 0, stream: 'virus4.student', key: 0xb881944d, values: [4158739712, 1752074451, 2247860474], unit0: 0.9682820439338684 },
   { seed: 4294967295, stream: 'runner.fallback', key: 0xb4e7e035, values: [3133852228, 836368875, 1569137622], unit0: 0.7296568313613534 },
   { seed: 4294967295, stream: 'virus.fallback', key: 0x5f91b167, values: [3298801773, 2247136963, 2030058608], unit0: 0.7680621400941163 },
   { seed: 4294967295, stream: 'runner.student', key: 0x04631a28, values: [1381501691, 3478111446, 3740283840], unit0: 0.3216559279244393 },
   { seed: 4294967295, stream: 'virus.student', key: 0x12c73c81, values: [3035270636, 2817282996, 3415199888], unit0: 0.7067040158435702 },
+  { seed: 4294967295, stream: 'virus2.fallback', key: 0x1a6ba5a5, values: [2941407690, 2453299131, 1814608707], unit0: 0.6848498457111418 },
+  { seed: 4294967295, stream: 'virus2.student', key: 0xdc104f0f, values: [3741451218, 3612599295, 2719327988], unit0: 0.8711244952864945 },
+  { seed: 4294967295, stream: 'virus3.fallback', key: 0xcd1f772d, values: [2086073389, 1519132333, 3910103326], unit0: 0.48570180987007916 },
+  { seed: 4294967295, stream: 'virus3.student', key: 0xb698240a, values: [2379307994, 1521031483, 3154381749], unit0: 0.5539758116938174 },
+  { seed: 4294967295, stream: 'virus4.fallback', key: 0x4e72f6d1, values: [2797719741, 753704596, 1156854500], unit0: 0.6513948880601674 },
+  { seed: 4294967295, stream: 'virus4.student', key: 0xdea4e361, values: [3845031947, 3960445038, 426849008], unit0: 0.8952412630897015 },
 ];
 
 const D_FUNCTIONS = ['createBlankMap', 'getTile', 'countFood', 'floodFillRegion', 'editMap', 'parseMapFile', 'serializeMapFile',
   'validateMap', 'defaultConfig', 'validateSettings', 'createGameState', 'applyIntervention', 'buildObservation',
   'availableMoves', 'fallbackAction', 'resolveTick', 'serializeState', 'parseState', 'fmix32', 'mulberry32At',
-  'deriveStreamKey', 'streamUnit', 'fallbackUnit'];
+  'deriveStreamKey', 'streamUnit', 'fallbackUnit', 'virusMoves', 'releaseInTicks', 'speedAllows', 'streamNameFor'];
 
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 

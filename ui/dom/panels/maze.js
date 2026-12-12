@@ -9,6 +9,7 @@
 //   (described in a polite live region), Enter to apply the tool or confirm a teleport, steering under manual
 //   control. "Describe positions" announces both agents.
 // - The steering banner shows while an agent is under manual control; GM Controls moves focus here when it starts.
+import { agentLabel } from '../../model/format.js';
 import { pendingEditCells } from '../../model/pending.js';
 import { cellAtPointUnclamped, computeMazeLayout } from '../../model/layout.js';
 import { clampCursor, describeCell, describePositions, initialCursor, steeringBanner } from '../../model/maze-describe.js';
@@ -21,7 +22,6 @@ import { createMazeRenderer } from '../render/maze-renderer.js';
 
 const TOAST_MS = 4000;
 const REJECTION_MS = 3000;
-const ROLE_NAMES = Object.freeze({ runner: 'Runner', virus: 'Virus' });
 
 /**
  * @param {HTMLElement} container
@@ -148,9 +148,12 @@ export function mountMaze(container, ctx) {
       showToast(control.reason);
       return;
     }
-    const result = session.teleport(target.command.role, x, y);
+    const result = session.teleport(target.command.role, x, y, target.command.index);
     if (!result.ok) showToast(`Teleport: ${result.error.message}`);
-    else if (result.mode === 'queued') showToast(`Teleport of the ${ROLE_NAMES[target.command.role]} queued for the next tick.`);
+    else if (result.mode === 'queued') {
+      const name = target.command.role === 'runner' ? 'the Runner' : agentLabel('virus', target.command.index);
+      showToast(`Teleport of ${name} queued for the next tick.`);
+    }
     ctx.markDirty();
   }
 

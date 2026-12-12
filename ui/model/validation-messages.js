@@ -5,7 +5,7 @@
 import {
   MAP_ISSUE_CODES, MAP_MAX_SIZE, MAP_MIN_SIZE, MAP_PARSE_ERROR_CODES, MAX_MAP_FILE_BYTES, REJECT_REASONS,
 } from '../../engine/contract/constants.js';
-import { formatCell, formatInteger, plural, roleLabel, tileLabel } from './format.js';
+import { agentLabel, formatCell, formatInteger, plural, roleLabel, tileLabel } from './format.js';
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
@@ -83,7 +83,7 @@ const REJECT_TEXT = Object.freeze({
   all_cells_rejected: 'every cell was rejected',
   wall: 'the target is a Wall',
   other_spawn: "the other agent's spawn is there",
-  occupied: 'the other agent is there',
+  occupied: 'the cell is taken (the Runner and a Virus never share a cell)',
   nothing_to_undo: 'nothing to undo',
   not_manual: 'that agent is not under manual control',
 });
@@ -136,7 +136,7 @@ export function rejectionMessage(event) {
     case 'spawn_move':
       return rejected ? `${roleLabel(p.role)} spawn move to ${formatCell(p.to)} rejected: ${rejectReasonText(p.reason)}.` : null;
     case 'teleport':
-      return rejected ? `Teleport of the ${roleLabel(p.role)} to ${formatCell(p.to)} rejected: ${rejectReasonText(p.reason)}.` : null;
+      return rejected ? `Teleport of ${p.role === 'runner' ? 'the Runner' : agentLabel(p.role, Number.isInteger(p.index) ? p.index : null)} to ${formatCell(p.to)} rejected: ${rejectReasonText(p.reason)}.` : null;
     case 'manual_direction':
       return rejected ? `Steering the ${roleLabel(p.role)} rejected: ${rejectReasonText(p.reason)}.` : null;
     default:

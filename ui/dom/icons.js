@@ -42,6 +42,7 @@ const SHAPES = Object.freeze({
   saveAs: [['path', { d: 'M5 4h9l3 3v4M5 4v16h7' }], ['path', { d: 'M8 4v4h6V4' }], ['path', { d: 'M14 20l1-3 5-5 2 2-5 5z' }]],
   importMap: [['path', { d: 'M4 14v6h16v-6' }], ['path', { d: 'M12 3v11M7.5 9.5L12 14l4.5-4.5' }]],
   exportMap: [['path', { d: 'M4 14v6h16v-6' }], ['path', { d: 'M12 15V4M7.5 8.5L12 4l4.5 4.5' }]],
+  download: [['path', { d: 'M5 20h14' }], ['path', { d: 'M12 4v11M7.5 10.5L12 15l4.5-4.5' }]],
   undo: [['path', { d: 'M9 14L4 9l5-5' }], ['path', { d: 'M4 9h10a5.5 5.5 0 0 1 0 11h-3' }]],
   inspect: [['path', { d: 'M5 3l13 8-6 1.5L9 19z' }]],
   wall: [['rect', { x: 3.5, y: 4.5, width: 17, height: 15, rx: 1 }], ['path', { d: 'M3.5 9.5h17M3.5 14.5h17M9 4.5v5M15 9.5v5M9 14.5v5' }]],

@@ -32,7 +32,7 @@ describe('fields', () => {
     const byField = Object.fromEntries(model.map((f) => [f.field, f]));
     expect(byField.initialLives).toMatchObject({ value: '3', min: 1, max: 9, range: '1–9', readOnly: true });
     expect(byField.maxTicks).toMatchObject({ value: '', unlimited: true });
-    expect(byField.powerPelletsEnabled).toMatchObject({ value: false, min: null, unlimited: null });
+    expect(byField.powerPelletsEnabled).toMatchObject({ value: true, min: null, unlimited: null });
     expect(byField.seed.value).toBe('20261121');
     expect(model.every((f) => f.reason === 'Settings can be changed in Ready or Ended')).toBe(true);
     expect(settingsFormModel(CURRENT, { editable: true }).every((f) => !f.readOnly && f.reason === null)).toBe(true);
@@ -76,7 +76,7 @@ describe('readSettingsForm', () => {
     expect(readSettingsForm({ maxTicks: null }, CURRENT).patch).toEqual({ maxTicks: null });
     expect(readSettingsForm({ maxTicks: '100000', maxTicksUnlimited: false }, { ...CURRENT, maxTicks: null }).patch).toEqual({ maxTicks: 100000 });
     expect(readSettingsForm({ maxTicks: '99' }, CURRENT).errors[0].field).toBe('maxTicks');
-    expect(readSettingsForm({ powerPelletsEnabled: true }, CURRENT).patch).toEqual({ powerPelletsEnabled: true });
+    expect(readSettingsForm({ powerPelletsEnabled: false }, CURRENT).patch).toEqual({ powerPelletsEnabled: false });
     expect(readSettingsForm({ powerPelletsEnabled: 'yes' }, CURRENT).ok).toBe(false);
   });
 

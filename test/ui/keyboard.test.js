@@ -19,15 +19,17 @@ describe('steering under manual control (AC-52)', () => {
       ['KeyW', 'w', 'UP'], ['KeyA', 'a', 'LEFT'], ['KeyS', 's', 'DOWN'], ['KeyD', 'd', 'RIGHT'], ['Space', ' ', 'STAY'],
     ];
     for (const [code, value, action] of cases) {
-      expect(keyToCommand(key(code, value), MAZE_MANUAL), code).toEqual({ type: 'set_manual_direction', role: 'runner', action });
+      expect(keyToCommand(key(code, value), MAZE_MANUAL), code).toEqual({ type: 'set_manual_direction', role: 'runner', index: 0, action });
     }
     expect(Object.keys(STEERING_CODES)).toHaveLength(9);
-    expect(keyToCommand(key('KeyD', 'd'), { ...MAZE_MANUAL, manualRole: 'virus' })).toEqual({ type: 'set_manual_direction', role: 'virus', action: 'RIGHT' });
+    expect(keyToCommand(key('KeyD', 'd'), { ...MAZE_MANUAL, manualRole: 'virus' })).toEqual({ type: 'set_manual_direction', role: 'virus', index: 0, action: 'RIGHT' });
+    // A Virus under manual control is steered by its index.
+    expect(keyToCommand(key('KeyD', 'd'), { ...MAZE_MANUAL, manualRole: 'virus', manualIndex: 2 })).toEqual({ type: 'set_manual_direction', role: 'virus', index: 2, action: 'RIGHT' });
   });
 
   it('matches on event.code, so AZERTY steers from the same keys (code KeyW, key "z")', () => {
-    expect(keyToCommand(key('KeyW', 'z'), MAZE_MANUAL)).toEqual({ type: 'set_manual_direction', role: 'runner', action: 'UP' });
-    expect(keyToCommand(key('KeyA', 'q'), MAZE_MANUAL)).toEqual({ type: 'set_manual_direction', role: 'runner', action: 'LEFT' });
+    expect(keyToCommand(key('KeyW', 'z'), MAZE_MANUAL)).toEqual({ type: 'set_manual_direction', role: 'runner', index: 0, action: 'UP' });
+    expect(keyToCommand(key('KeyA', 'q'), MAZE_MANUAL)).toEqual({ type: 'set_manual_direction', role: 'runner', index: 0, action: 'LEFT' });
     // A key that prints "w" somewhere else on the board does not steer.
     expect(keyToCommand(key('KeyZ', 'w'), MAZE_MANUAL)).toBeNull();
   });

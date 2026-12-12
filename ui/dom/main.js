@@ -70,6 +70,13 @@ async function examples() {
   return out;
 }
 
+/** The starter files a visitor can download (random moves, commented): role, text and the name to save it as. */
+function starters() {
+  return (catalog.starters ?? [])
+    .map((entry) => ({ role: entry.role, file: entry.download, text: EXAMPLE_SOURCES[`/examples/${entry.file}`] }))
+    .filter((entry) => typeof entry.text === 'string');
+}
+
 function container(id) {
   const node = document.getElementById(id);
   if (node === null) throw new Error(`index.html is missing #${id}`);
@@ -111,7 +118,7 @@ async function boot() {
   let ctx = null;
   const loop = createFrameLoop((now) => render(now), { onError: (error) => ctx?.reportRenderError(error) });
   ctx = createAppContext({
-    session, library, eventStore, examples: await examples(), bundled, repositoryUrl, markDirty: loop.markDirty,
+    session, library, eventStore, examples: await examples(), starters: starters(), bundled, repositoryUrl, markDirty: loop.markDirty,
   });
 
   ctx.dialogs.confirm = mountConfirmDialog();
@@ -119,8 +126,9 @@ async function boot() {
   ctx.dialogs.newMap = mountNewMapDialog();
   ctx.dialogs.mapName = mountMapNameDialog();
 
+  ctx.dialogs.docs = mountDocsDialog({ repositoryUrl });
   const header = mountHeader(container('app-header'), { repositoryUrl });
-  header.onDocs(mountDocsDialog({ repositoryUrl }));
+  header.onDocs(ctx.dialogs.docs);
   panels.push(
     { name: 'header', panel: header },
     { name: 'game-status', panel: mountGameStatus(container('panel-game-status')) },

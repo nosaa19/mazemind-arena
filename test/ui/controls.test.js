@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { SPEEDS } from '../../engine/contract/constants.js';
 import { validateMap } from '../../engine/index.js';
-import { confirmationFor, controlStates, REASONS } from '../../ui/model/controls.js';
+import { confirmationFor, controlStates, REASONS, virusChoices } from '../../ui/model/controls.js';
 import { createTestSession } from '../support/fake-time.js';
 import { FILE_SELECTION, makeView, slowGame } from './fixtures.js';
 
@@ -78,6 +78,40 @@ describe('controlStates — every control in every Reference C state', () => {
         if (!control.enabled) expect(typeof control.reason === 'string' && control.reason.length > 0).toBe(true);
       }
     }
+  });
+});
+
+describe('the Virus picker (several Viruses)', () => {
+  const team = (overrides = {}) => makeView('paused', {
+    game: { viruses: [{}, { frozen: true }, {}, { manual: true, manualDirection: 'UP' }], ...overrides },
+  });
+
+  it('offers one choice per Virus: of the game, or of the settings before one', () => {
+    expect(virusChoices(makeView('ready'))).toBe(4);
+    expect(virusChoices(makeView('ready', { settings: { virusCount: 2 } }))).toBe(2);
+    expect(virusChoices(team())).toBe(4);
+  });
+
+  it('points the Virus controls at the picked Virus, and keeps the pick inside the team', () => {
+    const second = controlStates(team(), { virusIndex: 1 });
+    expect(second.virusIndex).toBe(1);
+    expect(second.freeze.virus).toMatchObject({ enabled: true, index: 1, pressed: true, label: 'Unfreeze', nextOn: false });
+    expect(second.manual.virus).toMatchObject({ index: 1, pressed: false, label: 'Take control' });
+    const fourth = controlStates(team(), { virusIndex: 3 });
+    expect(fourth.manual.virus).toMatchObject({ index: 3, pressed: true, label: 'Release control' });
+    expect(fourth.teleport.virus).toMatchObject({ index: 3, label: 'Teleport' });
+    expect(controlStates(team(), { virusIndex: 9 }).virusIndex).toBe(3);
+    expect(controlStates(team(), { virusIndex: -2 }).virusIndex).toBe(0);
+    expect(controlStates(team()).freeze.runner.index).toBe(0);
+  });
+
+  it('a queued toggle shows its pending label on its own Virus only', () => {
+    const view = makeView('running', {
+      game: { viruses: [{}, {}] },
+      pending: [{ seq: 1, kind: 'freeze', role: 'virus', index: 1, cells: null, on: true }],
+    });
+    expect(controlStates(view, { virusIndex: 1 }).freeze.virus).toMatchObject({ label: 'Freezing…', pending: true });
+    expect(controlStates(view, { virusIndex: 0 }).freeze.virus).toMatchObject({ label: 'Freeze', pending: false });
   });
 });
 

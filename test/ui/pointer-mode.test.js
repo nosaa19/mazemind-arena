@@ -10,7 +10,7 @@ import {
 describe('the default mode', () => {
   it('is Inspect, with Wall and Draw selected so both stay marked', () => {
     const s = createPointerState();
-    expect(s).toEqual({ kind: 'inspect', tool: 'WALL', mode: 'draw', role: null });
+    expect(s).toEqual({ kind: 'inspect', tool: 'WALL', mode: 'draw', role: null, index: 0 });
     expect(pointerModeLabel(s)).toBe('Inspect');
     expect(effectiveAction(s)).toBe('none'); // clicks in Inspect change nothing
     expect(pointerModeHint(s)).toBeNull();
@@ -89,7 +89,7 @@ describe('Teleport target', () => {
 
   it('names its agent, and choosing Teleport again for it cancels', () => {
     let s = startTeleport(createPointerState(), 'virus', 'running');
-    expect(pointerModeLabel(s)).toBe('Teleport target — Virus');
+    expect(pointerModeLabel(s)).toBe('Teleport target — Virus 1');
     expect(effectiveAction(s)).toBe('teleport');
     s = startTeleport(s, 'runner', 'running');
     expect(pointerModeLabel(s)).toBe('Teleport target — Runner');
@@ -100,7 +100,7 @@ describe('Teleport target', () => {
   it('a confirmed target gives one teleport command and returns to Inspect', () => {
     const s = startTeleport(createPointerState(), 'runner', 'paused');
     const result = teleportTarget(s, 4, 7);
-    expect(result.command).toEqual({ kind: 'teleport', role: 'runner', x: 4, y: 7 });
+    expect(result.command).toEqual({ kind: 'teleport', role: 'runner', index: 0, x: 4, y: 7 });
     expect(result.next.kind).toBe('inspect');
     expect(teleportTarget(createPointerState(), 4, 7)).toBeNull();
   });
@@ -121,7 +121,7 @@ describe('Teleport target', () => {
 describe('Esc', () => {
   it('returns every mode to Inspect and keeps the selected tool and mode', () => {
     const edit = selectMode(selectTool(createPointerState(), 'FOOD', 'ready'), 'fill', 'ready');
-    expect(cancelPointerMode(edit)).toEqual({ kind: 'inspect', tool: 'FOOD', mode: 'fill', role: null });
+    expect(cancelPointerMode(edit)).toEqual({ kind: 'inspect', tool: 'FOOD', mode: 'fill', role: null, index: 0 });
     const teleport = startTeleport(createPointerState(), 'virus', 'paused');
     expect(cancelPointerMode(teleport).kind).toBe('inspect');
     const inspect = createPointerState();

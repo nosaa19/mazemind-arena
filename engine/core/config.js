@@ -3,8 +3,8 @@
 import { SETTINGS_BOUNDS } from '../contract/constants.js';
 
 /** GameConfig keys in record order (api-contract §G). `seed` is a setting, not part of GameConfig. */
-const CONFIG_FIELDS = Object.freeze(['initialLives', 'maxTicks', 'foodPoints', 'powerPelletsEnabled', 'pelletPoints',
-  'vulnerableTicks', 'virusCapturePoints', 'decisionTimeoutMs']);
+const CONFIG_FIELDS = Object.freeze(['initialLives', 'maxTicks', 'virusCount', 'virusSpeedPercent', 'virusReleaseTicks',
+  'foodPoints', 'powerPelletsEnabled', 'pelletPoints', 'vulnerableTicks', 'virusCapturePoints', 'decisionTimeoutMs']);
 
 /** Settings keys in SETTINGS_BOUNDS order; errors are reported in this order. */
 const SETTINGS_FIELDS = Object.freeze(Object.keys(SETTINGS_BOUNDS));

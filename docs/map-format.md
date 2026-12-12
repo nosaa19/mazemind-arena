@@ -49,7 +49,7 @@ A 7×5 map with a Runner spawn at the top left and a Virus spawn at the bottom r
 | `height` | integer | From 5 to 31. |
 | `rows` | array of strings | Exactly `height` strings, each exactly `width` characters long, made of the tile characters below. `rows[0]` is the top row. |
 | `spawns.runner` | `{x, y}` or `null` | The Runner's spawn: integer coordinates inside the grid. `null` or a missing value means "not placed yet". |
-| `spawns.virus` | `{x, y}` or `null` | The Virus's spawn, with the same rules. |
+| `spawns.virus` | `{x, y}` or `null` | The Virus spawn, with the same rules. Every Virus of the team starts here and returns here. |
 
 Any other key is ignored. It is never copied into the map, and it is dropped on the next save.
 
@@ -60,7 +60,7 @@ Any other key is ignored. It is never copied into the map, and it is dropped on 
 | `#` | Wall | Blocks movement. |
 | `_` | Path | Open floor with nothing on it. |
 | `.` | Food | Open floor with food; the Runner scores food points for eating it. |
-| `o` | Power Pellet | Open floor with a pellet. With power pellets on, eating it makes the Virus vulnerable for a while. With power pellets off, it counts as Food and scores the food points. |
+| `o` | Power Pellet | Open floor with a pellet. With power pellets on (the default), eating it makes every Virus vulnerable for a while. With power pellets off, it counts as Food and scores the food points. |
 
 ### Coordinates
 

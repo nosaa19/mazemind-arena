@@ -139,10 +139,20 @@ function mapReplaceControl(view, action) {
 }
 
 /**
+ * The Viruses the GM can pick between in GM Controls: one per Virus of the game, or of the settings before one.
  * @param {import('../../engine/contract/types.js').SessionView} view
- * @param {{ libraryAvailable?: boolean }} [options]
+ * @returns {number}
  */
-export function controlStates(view, { libraryAvailable = true } = {}) {
+export function virusChoices(view) {
+  return view.game === null ? view.settings.virusCount : view.game.viruses.length;
+}
+
+/**
+ * @param {import('../../engine/contract/types.js').SessionView} view
+ * @param {{ libraryAvailable?: boolean, virusIndex?: number }} [options]   `virusIndex` is the Virus picked in GM
+ *   Controls; the Virus's Teleport, Freeze and Manual controls act on it (clamped to the Viruses of the game)
+ */
+export function controlStates(view, { libraryAvailable = true, virusIndex = 0 } = {}) {
   const lifecycle = view.lifecycle;
   const inGame = teleportOffered(lifecycle);
   const named = view.workingMap.name !== null;
@@ -167,6 +177,8 @@ export function controlStates(view, { libraryAvailable = true } = {}) {
   const exportMap = enabled({ needsName: !named });
 
   const perRole = (build) => Object.freeze({ runner: build('runner'), virus: build('virus') });
+  const picked = Math.min(Math.max(Number.isInteger(virusIndex) ? virusIndex : 0, 0), Math.max(0, virusChoices(view) - 1));
+  const indexOf = (role) => (role === 'virus' ? picked : 0);
 
   return Object.freeze({
     start: startControl(view),
@@ -189,9 +201,19 @@ export function controlStates(view, { libraryAvailable = true } = {}) {
     save,
     saveAs,
     export: exportMap,
-    teleport: perRole((role) => (inGame ? enabled(teleportLabel(view, role)) : disabled(REASONS.inGameOnly, teleportLabel(view, role)))),
-    freeze: perRole((role) => (inGame ? enabled(freezeToggle(view, role)) : disabled(REASONS.inGameOnly, freezeToggle(view, role)))),
-    manual: perRole((role) => (inGame ? enabled(manualToggle(view, role)) : disabled(REASONS.inGameOnly, manualToggle(view, role)))),
+    virusIndex: picked,
+    teleport: perRole((role) => {
+      const label = { ...teleportLabel(view, role, indexOf(role)), index: indexOf(role) };
+      return inGame ? enabled(label) : disabled(REASONS.inGameOnly, label);
+    }),
+    freeze: perRole((role) => {
+      const toggle = { ...freezeToggle(view, role, indexOf(role)), index: indexOf(role) };
+      return inGame ? enabled(toggle) : disabled(REASONS.inGameOnly, toggle);
+    }),
+    manual: perRole((role) => {
+      const toggle = { ...manualToggle(view, role, indexOf(role)), index: indexOf(role) };
+      return inGame ? enabled(toggle) : disabled(REASONS.inGameOnly, toggle);
+    }),
     describePositions: view.game === null ? disabled(REASONS.noGame) : enabled(),
   });
 }

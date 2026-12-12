@@ -2,14 +2,16 @@
 // AC-11, AC-12, AC-13, AC-51, AC-52, AC-65, AC-79).
 //
 // The cycle at boundary N: apply queued interventions (step 1) → build observations (step 2) → actions: frozen
-// first, then manual, then the agent host (step 3) → once both actions are known, resolveTick (steps 4–9) → record,
-// metrics and events. The next boundary is scheduled at max(0, lastStart + 1000/(8×speed) − now), so slow
+// first, then a resting Virus, then manual, then the agent host (step 3) → once every agent's action is known,
+// resolveTick (steps 4–9) → record, metrics and events. The agents are the Runner and `config.virusCount` Viruses,
+// each with its own host; a Virus that may not move this tick (not yet released, or resting for its speed) is not
+// asked and STAYs with source `resting`. The next boundary is scheduled at max(0, lastStart + 1000/(8×speed) − now), so slow
 // decisions delay ticks but never skip them, and a tick is never resolved with an earlier decision (AC-13).
 //
 // Everything is synchronous and driven by the injected scheduler and the hosts' callbacks (ADR-008). Stop and
 // Restart are plain synchronous state changes; `alive` and per-boundary tokens make every stale callback a no-op.
-import { BASE_TICKS_PER_SECOND, ROLES } from '../engine/contract/constants.js';
-import { buildObservation, countFood, createGameState, fallbackAction, resolveTick } from '../engine/index.js';
+import { BASE_TICKS_PER_SECOND } from '../engine/contract/constants.js';
+import { buildObservation, countFood, createGameState, fallbackAction, resolveTick, virusMoves } from '../engine/index.js';
 import { createAuthoredMap } from './authored-map.js';
 import { engineEventToLog } from './log-events.js';
 import { createAgentMetrics, createTickRate } from './metrics.js';
@@ -25,7 +27,9 @@ export function tickIntervalMs(speed) {
  * @param {object} options
  * @param {import('../engine/contract/types.js').Clock} options.clock
  * @param {import('../engine/contract/types.js').Scheduler} options.scheduler
- * @param {{ runner: ReturnType<typeof import('./agent-host.js').createAgentHost>, virus: ReturnType<typeof import('./agent-host.js').createAgentHost> }} options.hosts
+ * @param {{ runner: ReturnType<typeof import('./agent-host.js').createAgentHost>, virus: Array<ReturnType<typeof import('./agent-host.js').createAgentHost>> }} options.hosts
+ *   one Virus host per possible Virus (index order); the game uses the first `config.virusCount`, and Viruses 2 on
+ *   adopt Virus 1's program at Start
  * @param {(category: string, type: string, payload: object, where: { tick: number | null, gameGen: number | null }) => void} options.emit
  * @param {number} options.gameGen
  * @param {number} options.seed
@@ -44,11 +48,16 @@ export function createGameLoop({
   const record = createMatchRecord({ seed, config, initialMap: snapshot, agents });
   const authored = createAuthoredMap(snapshot);
   const queue = createInterventionQueue();
+  // The agents in a fixed order: the Runner, then each Virus by index. Metrics are per role (one program each).
+  const slots = Object.freeze([{ role: 'runner', index: 0 }]
+    .concat(Array.from({ length: config.virusCount }, (_, index) => ({ role: 'virus', index })))
+    .map((slot) => Object.freeze({ ...slot, host: slot.role === 'runner' ? hosts.runner : hosts.virus[slot.index] })));
   const metrics = { runner: createAgentMetrics(), virus: createAgentMetrics() };
   const tickRate = createTickRate();
   /** seq → appliedCells of each applied stroke or fill (the undo source). */
   const appliedStrokes = new Map();
-  const manualDirection = { runner: 'STAY', virus: 'STAY' };
+  const manualDirection = slots.map(() => 'STAY');
+  const slotOf = (role, index = 0) => (role === 'runner' ? 0 : 1 + index);
 
   let lifecycle = 'running';
   let pausePending = false;
@@ -66,7 +75,7 @@ export function createGameLoop({
   let decisions = null;
   let elapsed = null;
   let waitingForHosts = 0;
-  let lastActions = Object.freeze({ runner: null, virus: null });
+  let lastActions = Object.freeze({ runner: null, viruses: Object.freeze(slots.slice(1).map(() => null)) });
   let version = 0;
 
   const where = () => ({ tick: state.tick, gameGen });
@@ -83,9 +92,20 @@ export function createGameLoop({
     }
   }
 
-  function observationFor(role) {
-    const last = lastActions[role];
-    return buildObservation(state, role, config, { lastAction: last === null ? null : { action: last.action, source: last.source } });
+  function lastActionOf(slot) {
+    return slot.role === 'runner' ? lastActions.runner : lastActions.viruses[slot.index];
+  }
+
+  function observationFor(slot) {
+    const last = lastActionOf(slot);
+    return buildObservation(state, slot.role, config, {
+      index: slot.index,
+      lastAction: last === null ? null : { action: last.action, source: last.source },
+    });
+  }
+
+  function agentState(slot) {
+    return slot.role === 'runner' ? state.runner : state.viruses[slot.index];
   }
 
   function emitEngineEvents(events) {
@@ -109,7 +129,9 @@ export function createGameLoop({
     if (result.strokeCells !== null) appliedStrokes.set(entry.seq, result.strokeCells);
     if (result.mapCells !== null) authored.applyCells(result.mapCells);
     if (result.spawnMove !== null) authored.applySpawn(result.spawnMove.role, result.spawnMove.x, result.spawnMove.y);
-    if (result.manualDirection !== null) manualDirection[result.manualDirection.role] = result.manualDirection.action;
+    if (result.manualDirection !== null) {
+      manualDirection[slotOf(result.manualDirection.role, result.manualDirection.index)] = result.manualDirection.action;
+    }
     emit('gm', result.gm.type, result.gm.payload, where());
     emitEngineEvents(result.engineEvents);
     if (result.mapCells !== null || result.spawnMove !== null) onMapEdited();
@@ -132,19 +154,21 @@ export function createGameLoop({
   // The cycle
   // -------------------------------------------------------------------------------------------------------------
 
-  /** Boots both agents with the tick-0 observation; tick 0 waits until both are ready ("starting"). */
+  /** Boots every agent with the tick-0 observation; tick 0 waits until all are ready ("starting"). */
   function begin() {
     phase = 'starting';
     starting = true;
     waitingForHosts = 0;
-    for (const role of ROLES) {
-      const ready = hosts[role].startGame({
+    const virusProgram = hosts.virus[0].getSnapshot();
+    for (const slot of slots) {
+      if (slot.role === 'virus' && slot.index > 0) slot.host.adopt(virusProgram);
+      const ready = slot.host.startGame({
         gameGen,
         seed,
         timeoutMs: config.decisionTimeoutMs,
-        observation: observationFor(role),
+        observation: observationFor(slot),
         onReady: () => onHostReady(),
-        onTerminated: () => metrics[role].recordTermination(),
+        onTerminated: () => metrics[slot.role].recordTermination(),
       });
       if (!ready) waitingForHosts += 1;
     }
@@ -187,41 +211,44 @@ export function createGameLoop({
     const tick = state.tick;
     const token = {};
     boundaryToken = token;
-    decisions = { runner: undefined, virus: undefined };
-    elapsed = { runner: null, virus: null };
-    for (const role of ROLES) hosts[role].beginBoundary(tick, observationFor(role));
-    for (const role of ROLES) {
-      const agent = state[role];
-      if (agent.frozen) {
-        decisions[role] = Object.freeze({ action: 'STAY', source: 'frozen', reason: null });
-      } else if (agent.manual) {
-        decisions[role] = Object.freeze({ action: manualDirection[role], source: 'manual', reason: null });
+    decisions = slots.map(() => undefined);
+    elapsed = slots.map(() => null);
+    for (const slot of slots) slot.host.beginBoundary(tick, observationFor(slot));
+    slots.forEach((slot, i) => {
+      if (agentState(slot).frozen) {
+        decisions[i] = Object.freeze({ action: 'STAY', source: 'frozen', reason: null });
+      } else if (slot.role === 'virus' && !virusMoves(state, slot.index, config)) {
+        decisions[i] = Object.freeze({ action: 'STAY', source: 'resting', reason: null });
+      } else if (agentState(slot).manual) {
+        decisions[i] = Object.freeze({ action: manualDirection[i], source: 'manual', reason: null });
       } else {
-        const resolution = hosts[role].request(observationFor(role), (r) => onResolved(token, role, r));
-        if (resolution !== null) setDecision(role, resolution);
+        const resolution = slot.host.request(observationFor(slot), (r) => onResolved(token, i, r));
+        if (resolution !== null) setDecision(i, resolution);
       }
-    }
+    });
     bump();
-    if (decisions.runner !== undefined && decisions.virus !== undefined) resolveCurrentTick();
+    if (decisions.every((d) => d !== undefined)) resolveCurrentTick();
   }
 
-  function setDecision(role, resolution) {
+  function setDecision(i, resolution) {
+    const slot = slots[i];
     if (resolution.source === 'algorithm') {
-      decisions[role] = Object.freeze({ action: resolution.action, source: 'algorithm', reason: null });
-      elapsed[role] = resolution.elapsedMs;
+      decisions[i] = Object.freeze({ action: resolution.action, source: 'algorithm', reason: null });
+      elapsed[i] = resolution.elapsedMs;
     } else {
-      decisions[role] = Object.freeze({ action: fallbackAction(state, role, seed), source: 'fallback', reason: resolution.reason });
+      const action = fallbackAction(state, slot.role, seed, slot.index);
+      decisions[i] = Object.freeze({ action, source: 'fallback', reason: resolution.reason });
     }
   }
 
-  function onResolved(token, role, resolution) {
-    if (!alive || token !== boundaryToken || decisions === null || decisions[role] !== undefined) return;
-    setDecision(role, resolution);
-    if (decisions.runner !== undefined && decisions.virus !== undefined) resolveCurrentTick();
+  function onResolved(token, i, resolution) {
+    if (!alive || token !== boundaryToken || decisions === null || decisions[i] !== undefined) return;
+    setDecision(i, resolution);
+    if (decisions.every((d) => d !== undefined)) resolveCurrentTick();
   }
 
   function resolveCurrentTick() {
-    const actions = { runner: decisions.runner, virus: decisions.virus };
+    const actions = { runner: decisions[0], viruses: Object.freeze(decisions.slice(1)) };
     const times = elapsed;
     decisions = null;
     elapsed = null;
@@ -229,8 +256,8 @@ export function createGameLoop({
     const result = resolveTick(state, actions, config);
     state = result.state;
     record.addTick(actions);
-    for (const role of ROLES) metrics[role].recordAction(actions[role], times[role]);
-    lastActions = Object.freeze({ runner: actions.runner, virus: actions.virus });
+    slots.forEach((slot, i) => metrics[slot.role].recordAction(i === 0 ? actions.runner : actions.viruses[i - 1], times[i]));
+    lastActions = Object.freeze({ runner: actions.runner, viruses: actions.viruses });
     emitEngineEvents(result.events);
     bump();
     if (result.endReason !== null) {
@@ -276,7 +303,7 @@ export function createGameLoop({
     starting = false;
     phase = 'ended';
     undo = { available: false, targetSeq: null };
-    for (const role of ROLES) hosts[role].endGame();
+    for (const slot of slots) slot.host.endGame();
     dropQueue('game_end');
     record.setEnd(state.tick, reason);
     bump();
@@ -288,7 +315,7 @@ export function createGameLoop({
     boundaryToken = null;
     decisions = null;
     elapsed = null;
-    for (const role of ROLES) hosts[role].endGame();
+    for (const slot of slots) slot.host.endGame();
   }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -426,8 +453,13 @@ export function createGameLoop({
     get lastActions() {
       return lastActions;
     },
-    manualDirectionOf(role) {
-      return manualDirection[role];
+    /** @param {'runner' | 'virus'} role @param {number} [index] which Virus */
+    manualDirectionOf(role, index = 0) {
+      return manualDirection[slotOf(role, index)];
+    },
+    /** The hosts this game uses: the Runner's, then one per Virus. */
+    get hosts() {
+      return slots.map((slot) => slot.host);
     },
     pending() {
       return queue.pending();

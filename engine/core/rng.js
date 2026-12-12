@@ -1,4 +1,4 @@
-// PRNG `mulberry32-ctr/fmix32@1` (api-contract §B, ADR-006). Part of RULES_VERSION 1.0.0.
+// PRNG `mulberry32-ctr/fmix32@1` (api-contract §B, ADR-006). Part of RULES_VERSION.
 //
 // Integer operations only (Math.imul, shifts, xor, add), every intermediate coerced to 32 bits, so the
 // values are bit-identical in Node and in every browser. Fallback values are counter-based: they depend

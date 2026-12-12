@@ -5,7 +5,7 @@
 // - Ctrl+Z / Cmd+Z undo the last stroke or fill. Esc returns the maze to Inspect.
 // - Maze keys (steering, the grid cursor, Enter) need the maze to have focus; the maze panel (FE-13) provides
 //   that through ctx.maze, and handles the cursor and Enter commands itself.
-import { keyToCommand, manualRoleOf } from '../model/keyboard.js';
+import { keyToCommand, manualAgentOf } from '../model/keyboard.js';
 import { cancelPointerMode } from '../model/pointer-mode.js';
 import { isFormField } from './dom.js';
 
@@ -17,6 +17,7 @@ export function installShortcuts(ctx, doc = document) {
   function onKeyDown(event) {
     if (event.defaultPrevented) return;
     const view = ctx.session.getView();
+    const manual = manualAgentOf(view);
     const maze = ctx.maze;
     const command = keyToCommand(
       {
@@ -34,7 +35,8 @@ export function installShortcuts(ctx, doc = document) {
         inFormField: isFormField(doc.activeElement),
         dialogOpen: doc.querySelector('dialog[open]') !== null,
         shortcutsEnabled: ctx.ui.shortcutsEnabled,
-        manualRole: manualRoleOf(view),
+        manualRole: manual === null ? null : manual.role,
+        manualIndex: manual === null ? 0 : manual.index,
         pointer: ctx.ui.pointer.kind,
         cursor: maze === null ? null : maze.cursor(),
         grid: maze === null ? null : maze.grid(),
@@ -52,7 +54,7 @@ export function installShortcuts(ctx, doc = document) {
         ctx.ui.setPointer(cancelPointerMode(ctx.ui.pointer));
         break;
       case 'set_manual_direction':
-        ctx.session.setManualDirection(command.role, command.action);
+        ctx.session.setManualDirection(command.role, command.action, command.index);
         break;
       default:
         if (maze === null) return;

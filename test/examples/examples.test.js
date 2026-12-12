@@ -13,6 +13,7 @@ import { createVmTestSession } from '../support/vm-executor.js';
 
 const REPO_ROOT = new URL('../../', import.meta.url);
 const CATALOG = JSON.parse(readFileSync(new URL('examples/catalog.json', REPO_ROOT), 'utf8')).examples;
+const STARTERS = JSON.parse(readFileSync(new URL('examples/catalog.json', REPO_ROOT), 'utf8')).starters;
 const TICKS = 500;
 
 /** The AgentSelection the UI builds for a catalog entry (api-contract §E.4). */
@@ -57,12 +58,18 @@ describe('each example against the fallback, standard test config (AC-33)', () =
     if (view.lifecycle === 'ended') expect(END_REASONS).toContain(view.endReason);
     expect(ticks).toBeGreaterThan(0);
 
+    // The sources of this role's actions: the Runner's, or every Virus's (each Virus runs its own copy).
+    const rows = t.session.getRecord().ticks.slice(0, ticks);
+    const sources = rows.flatMap((row) => (entry.role === 'runner' ? [row[1]] : row.filter((_, i) => i >= 3 && i % 3 === 1)));
+    // A Virus is not asked on the ticks it rests (not released yet, or resting for its speed).
+    expect(sources.every((source) => source === 'algorithm' || (entry.role === 'virus' && source === 'resting'))).toBe(true);
+    const decisions = sources.filter((source) => source === 'algorithm').length;
+    if (entry.role === 'runner') expect(decisions).toBe(ticks);
     const metrics = view.agents[entry.role].metrics;
-    expect(metrics).toMatchObject({ fallbacksTotal: 0, invalidMoves: 0, timeouts: 0, terminations: 0, decisions: ticks });
+    expect(metrics).toMatchObject({ fallbacksTotal: 0, invalidMoves: 0, timeouts: 0, terminations: 0, decisions });
     expect(t.fallbacks(entry.role)).toEqual([]);
     expect(t.eventsOf(entry.role, 'invalid_move')).toEqual([]);
     expect(t.eventsOf(entry.role, 'protocol_error')).toEqual([]);
-    expect(t.session.getRecord().ticks.slice(0, ticks).every((row) => row[entry.role === 'runner' ? 1 : 4] === 'algorithm')).toBe(true);
   });
 
   it('the Runner example collects food, and the Virus example catches the random Runner', () => {
@@ -83,6 +90,12 @@ describe('the examples are student scripts (AC-33, AC-81)', () => {
     expect(probe[0].messages.map((m) => m.ruleId)).toContain('no-undef');
   });
 
+  it('the starters lint clean too', async () => {
+    const eslint = new ESLint({ cwd: fileURLToPath(REPO_ROOT) });
+    const results = await eslint.lintFiles(STARTERS.map((s) => `examples/${s.file}`));
+    expect(results.map((r) => r.messages)).toEqual(STARTERS.map(() => []));
+  });
+
   it('define decideMove at the top level and nothing outside the documented API', () => {
     for (const entry of CATALOG) {
       const text = readFileSync(new URL(`examples/${entry.file}`, REPO_ROOT), 'utf8');
@@ -91,5 +104,39 @@ describe('the examples are student scripts (AC-33, AC-81)', () => {
       const code = text.replace(/\/\/.*$/gm, '');
       expect(code).not.toMatch(/(?<![.\w])(import|export|require|self|globalThis|Date|performance|crypto|console)\b|Math\.random/);
     }
+  });
+});
+
+describe('the starter files (downloadable from the Players panel)', () => {
+  it('lists one starter per role, saved as runner.js and virus.js, and each file exists', () => {
+    expect(STARTERS.map((s) => [s.role, s.download])).toEqual([['runner', 'runner.js'], ['virus', 'virus.js']]);
+    for (const starter of STARTERS) expect(existsSync(new URL(`examples/${starter.file}`, REPO_ROOT))).toBe(true);
+  });
+
+  it('make a random open move with the seeded Math.random, and explain decideMove and state', () => {
+    for (const starter of STARTERS) {
+      const text = readFileSync(new URL(`examples/${starter.file}`, REPO_ROOT), 'utf8');
+      expect(text).toMatch(/^function decideMove\(state\) \{$/m);
+      expect(text).toContain('state.availableMoves');
+      expect(text).toContain('Math.random()');
+      for (const word of ['"UP"', '"STAY"', 'Load .js…', 'state.self', 'state.map[y][x]']) expect(text).toContain(word);
+      if (starter.role === 'virus') expect(text).toContain('state.selfIndex');
+      const code = text.replace(/\/\/.*$/gm, '');
+      expect(code).not.toMatch(/(?<![.\w])(import|export|require|self|globalThis|Date|performance|crypto|console)\b/);
+    }
+  });
+
+  it.each(STARTERS.map((s) => [s.download, s]))('%s plays a game as a student file: no fallbacks, no invalid moves', (_file, starter) => {
+    const text = readFileSync(new URL(`examples/${starter.file}`, REPO_ROOT), 'utf8');
+    const t = createVmTestSession({ map: STANDARD_TEST_CONFIG.map, config: STANDARD_TEST_CONFIG.config, seed: STANDARD_TEST_CONFIG.seed });
+    const selection = { kind: 'file', name: starter.download, size: text.length, text, sha256: createHash('sha256').update(text, 'utf8').digest('hex') };
+    expect(t.session.selectAgent(starter.role, selection)).toEqual({ ok: true });
+    t.time.runAll();
+    expect(t.view().agents[starter.role]).toMatchObject({ status: 'ok', reason: null });
+    expect(t.session.start()).toEqual({ ok: true });
+    t.time.runUntil(() => t.view().lifecycle === 'ended' || t.view().game.tick >= 200);
+    expect(t.view().agents[starter.role].metrics).toMatchObject({ fallbacksTotal: 0, invalidMoves: 0 });
+    expect(t.view().agents[starter.role].metrics.decisions).toBeGreaterThan(0);
+    expect(t.fallbacks(starter.role)).toEqual([]);
   });
 });

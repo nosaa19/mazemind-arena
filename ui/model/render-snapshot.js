@@ -17,22 +17,35 @@ export function tweenDurationMs(speed) {
   return Math.min(TWEEN_MAX_MS, interval);
 }
 
-/** Roles that jumped according to the events: a capture moves both agents back to their spawns. */
-export function jumpedRoles(events) {
-  const roles = new Set();
+/** In jump sets: every Virus jumped (a capture sends the whole team back to the spawn). */
+export const ALL_VIRUSES = 'virus:*';
+
+/** The key of one agent in jump sets: "runner", or "virus:<index>". */
+export function agentKey(role, index = 0) {
+  return role === 'virus' ? `virus:${index}` : 'runner';
+}
+
+/**
+ * Agents that jumped according to the events, as agentKey()s. A capture moves every agent back to its spawn;
+ * `ALL_VIRUSES` stands for every Virus.
+ */
+export function jumpedAgents(events) {
+  const keys = new Set();
   for (const event of events ?? []) {
     if (event.category !== 'game' || !JUMP_EVENT_TYPES.includes(event.type)) continue;
+    const p = event.payload ?? {};
     if (event.type === 'capture') {
-      roles.add('runner');
-      roles.add('virus');
-    } else if (event.type === 'virus_captured') {
-      roles.add('virus');
-    } else if (event.payload?.role === 'runner' || event.payload?.role === 'virus') {
-      roles.add(event.payload.role);
+      keys.add('runner');
+      keys.add(ALL_VIRUSES);
+    } else if (p.role === 'runner') {
+      keys.add('runner');
+    } else if (p.role === 'virus' || event.type === 'virus_captured') {
+      keys.add(Number.isInteger(p.index) ? agentKey('virus', p.index) : ALL_VIRUSES);
     }
   }
-  return roles;
+  return keys;
 }
+
 
 function point(p) {
   return p === null || p === undefined ? null : Object.freeze({ x: p.x, y: p.y });
@@ -48,7 +61,8 @@ function point(p) {
  * @property {boolean} frozen
  * @property {boolean} manual
  * @property {string | null} manualDirection
- * @property {boolean} vulnerable   the Virus only; false for the Runner
+ * @property {boolean} vulnerable   a Virus only; false for the Runner
+ * @property {number | null} index   which Virus; null for the Runner
  */
 
 /**
@@ -60,7 +74,7 @@ function point(p) {
  * @property {number} height
  * @property {ReadonlyArray<string>} rows   tile characters; the identity changes only when a tile changes
  * @property {{ runner: {x: number, y: number} | null, virus: {x: number, y: number} | null }} spawns
- * @property {{ runner: AgentSnapshot, virus: AgentSnapshot } | null} agents   null in Ready (no game)
+ * @property {{ runner: AgentSnapshot, viruses: ReadonlyArray<AgentSnapshot> } | null} agents   null in Ready (no game)
  * @property {{ enabled: boolean, vulnerableTicksRemaining: number, duration: number } | null} power
  * @property {number} tweenMs
  * @property {number} motionSerial   increases exactly when agents move or snap; the view restarts its tween clock then
@@ -68,7 +82,7 @@ function point(p) {
  * @property {object} sourceMap           the working map this was built from (identity check only)
  */
 
-/** Builds one agent's snapshot. `motion` is false when neither agent moved since `previous` (same tween). */
+/** Builds one agent's snapshot. `motion` is false when no agent moved since `previous` (same tween). */
 function agentSnapshot(role, current, prevAgent, motion, forceJump) {
   let jump;
   let fromX;
@@ -92,6 +106,7 @@ function agentSnapshot(role, current, prevAgent, motion, forceJump) {
     manual: current.manual === true,
     manualDirection: current.manualDirection ?? null,
     vulnerable: role === 'virus' && current.vulnerable === true,
+    index: role === 'virus' ? current.index : null,
   });
 }
 
@@ -107,7 +122,7 @@ export function createRenderSnapshot(view, previous = null, events = []) {
   const game = view.game;
   const map = view.workingMap.map;
   const tweenMs = tweenDurationMs(view.speed);
-  const jumped = jumpedRoles(events);
+  const jumped = jumpedAgents(events);
   if (previous !== null && jumped.size === 0 && previous.sourceGame === game && previous.sourceMap === map
     && previous.lifecycle === view.lifecycle && previous.gameGen === view.gameGen && previous.tweenMs === tweenMs) {
     return previous;
@@ -118,11 +133,14 @@ export function createRenderSnapshot(view, previous = null, events = []) {
   let agents = null;
   let motion = false;
   if (game !== null) {
-    motion = prevAgents === null || jumped.size > 0
-      || !samePlace(prevAgents.runner, game.runner) || !samePlace(prevAgents.virus, game.virus);
+    const sameTeam = prevAgents !== null && prevAgents.viruses.length === game.viruses.length;
+    motion = prevAgents === null || !sameTeam || jumped.size > 0 || !samePlace(prevAgents.runner, game.runner)
+      || game.viruses.some((v, i) => !samePlace(prevAgents.viruses[i], v));
+    const prevVirus = (i) => (sameTeam ? prevAgents.viruses[i] : null);
     agents = Object.freeze({
       runner: agentSnapshot('runner', game.runner, prevAgents === null ? null : prevAgents.runner, motion, jumped.has('runner')),
-      virus: agentSnapshot('virus', game.virus, prevAgents === null ? null : prevAgents.virus, motion, jumped.has('virus')),
+      viruses: Object.freeze(game.viruses.map((v, i) => agentSnapshot('virus', v, prevVirus(i), motion,
+        jumped.has(ALL_VIRUSES) || jumped.has(agentKey('virus', i))))),
     });
   }
   let motionSerial = previous === null ? 0 : previous.motionSerial;
@@ -137,7 +155,7 @@ export function createRenderSnapshot(view, previous = null, events = []) {
     rows: game === null ? map.rows : game.rows,
     spawns: Object.freeze(game === null
       ? { runner: point(map.spawns.runner), virus: point(map.spawns.virus) }
-      : { runner: point(game.runner.spawn), virus: point(game.virus.spawn) }),
+      : { runner: point(game.runner.spawn), virus: point(game.viruses[0].spawn) }),
     agents,
     power: game === null ? null : game.power,
     tweenMs,
@@ -156,11 +174,13 @@ function clamp01(t) {
  * @param {RenderSnapshot} snapshot
  * @param {'runner' | 'virus'} role
  * @param {number} elapsedMs
+ * @param {number} [index] which Virus
  * @returns {{ x: number, y: number } | null}
  */
-export function agentDrawPosition(snapshot, role, elapsedMs) {
+export function agentDrawPosition(snapshot, role, elapsedMs, index = 0) {
   if (snapshot.agents === null) return null;
-  const a = snapshot.agents[role];
+  const a = role === 'runner' ? snapshot.agents.runner : snapshot.agents.viruses[index];
+  if (a === undefined) return null;
   if (a.jump || snapshot.tweenMs <= 0) return { x: a.x, y: a.y };
   const t = clamp01(elapsedMs / snapshot.tweenMs);
   return { x: a.fromX + (a.x - a.fromX) * t, y: a.fromY + (a.y - a.fromY) * t };
@@ -170,5 +190,5 @@ export function agentDrawPosition(snapshot, role, elapsedMs) {
 export function isTweening(snapshot, elapsedMs) {
   if (snapshot.agents === null || elapsedMs >= snapshot.tweenMs) return false;
   const moving = (a) => !a.jump && (a.fromX !== a.x || a.fromY !== a.y);
-  return moving(snapshot.agents.runner) || moving(snapshot.agents.virus);
+  return moving(snapshot.agents.runner) || snapshot.agents.viruses.some(moving);
 }

@@ -2,7 +2,7 @@
 // index), so the same seed gives the same moves after Restart. seeded-random.js logs every draw.
 import { describe, expect, it } from 'vitest';
 import { deriveStreamKey, mulberry32At } from '../../engine/index.js';
-import { TEST_SEED } from '../support/configs.js';
+import { ONE_VIRUS, TEST_SEED } from '../support/configs.js';
 import { bootMessageOf } from '../support/fake-executor.js';
 import { createVmTestSession, fileSelection, HANG_CPU_TIMEOUT_MS, readAgentFixture } from '../support/vm-executor.js';
 
@@ -11,8 +11,10 @@ const SEEDED = readAgentFixture('seeded-random');
 const texts = (t, role) => t.eventsOf(role, 'console').map((e) => e.payload.text);
 const actions = (t, role) => t.session.getRecord().ticks.map((row) => (role === 'runner' ? row.slice(0, 3) : row.slice(3)));
 
+// One Virus that moves every tick, so each tick is one decision on the `virus.student` stream (the Virus team's
+// streams are covered in test/runtime/virus-team.test.js).
 function session(role, { seed = TEST_SEED, text = SEEDED, ...options } = {}) {
-  const t = createVmTestSession({ seed, config: { maxTicks: 100 }, ...options });
+  const t = createVmTestSession({ seed, config: { ...ONE_VIRUS, maxTicks: 100 }, ...options });
   t.session.selectAgent(role, fileSelection(`${role}.js`, text));
   t.time.runAll();
   expect(t.session.start()).toEqual({ ok: true });

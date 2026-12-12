@@ -1,4 +1,4 @@
-// Nearest-food seeker: an example Runner for the MazeMind Arena algorithm API v1 (docs/algorithm-api.md).
+// Nearest-food seeker: an example Runner for the MazeMind Arena algorithm API v2 (docs/algorithm-api.md).
 //
 // Every tick it runs a breadth-first search from its own cell to the closest Food or Power Pellet and takes the
 // first step of that path. While the Virus is dangerous (not vulnerable), the Virus's cell and the cells next to it

@@ -11,14 +11,15 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   createGameState, defaultConfig, deriveStreamKey, fallbackAction, mulberry32At, parseMapFile, resolveTick,
-  serializeState, streamUnit,
+  serializeState, streamUnit, virusMoves,
 } from '../../engine/index.js';
 
 export const HEADLESS_SEED = 20261121;
 
-/** The api-contract §B known-answer inputs: both required seeds on all four streams. */
+/** The api-contract §B known-answer inputs: both required seeds on every stream (the v1 four, then Viruses 2–4). */
 export const KAT_CASES = Object.freeze([0, 4294967295].flatMap((seed) =>
-  ['runner.fallback', 'virus.fallback', 'runner.student', 'virus.student'].map((stream) => Object.freeze([seed, stream]))));
+  ['runner.fallback', 'virus.fallback', 'runner.student', 'virus.student', 'virus2.fallback', 'virus2.student',
+    'virus3.fallback', 'virus3.student', 'virus4.fallback', 'virus4.student'].map((stream) => Object.freeze([seed, stream]))));
 
 const DEFAULT_MAP_URL = new URL('../../maps/default.json', import.meta.url);
 
@@ -35,7 +36,8 @@ export function knownAnswers() {
 }
 
 /**
- * Plays the AC-2 game: default map, default config, both agents on the fallback.
+ * Plays the AC-2 game: default map, default config (a team of Viruses), every agent on the fallback; a Virus that
+ * may not move this tick rests.
  * @param {number} [seed]
  * @returns {{ hash: string, endReason: string, tick: number, serialized: string }}
  */
@@ -46,9 +48,12 @@ export function playHeadless(seed = HEADLESS_SEED) {
   let state = createGameState(parsed.map, config);
   let endReason = null;
   while (endReason === null) {
+    const current = state;
     const actions = {
-      runner: { action: fallbackAction(state, 'runner', seed), source: 'fallback', reason: 'none' },
-      virus: { action: fallbackAction(state, 'virus', seed), source: 'fallback', reason: 'none' },
+      runner: { action: fallbackAction(current, 'runner', seed), source: 'fallback', reason: 'none' },
+      viruses: current.viruses.map((_, i) => (virusMoves(current, i, config)
+        ? { action: fallbackAction(current, 'virus', seed, i), source: 'fallback', reason: 'none' }
+        : { action: 'STAY', source: 'resting', reason: null })),
     };
     ({ state, endReason } = resolveTick(state, actions, config));
   }

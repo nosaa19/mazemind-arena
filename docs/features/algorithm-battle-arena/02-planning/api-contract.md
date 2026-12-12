@@ -3,8 +3,28 @@
 > Phase 2 · Planning · owner `squad-architect`
 > Status: draft · Feature slug: `algorithm-battle-arena`
 >
-> **This document is binding.** The frontend codes against it while the backend is still being
-> written. Neither engineer may change it on their own. A needed change is raised at the gate.
+> **This document was binding for Phase 2.** The frontend coded against it while the backend was still being
+> written. It is kept as that phase's record, and code comments still cite its sections ("api-contract §…").
+
+## Changed since: the Virus team (2026-12-12, PR #8)
+
+API 2.0.0, rules 2.0.0 and match record 0.2.0 replace parts of this document. **Where the two disagree, the current
+contract wins:** [`docs/algorithm-api.md`](../../../algorithm-api.md) for the student API and the rules, and
+`engine/contract/constants.js` and `engine/contract/types.js` for constants and shapes. The text below is unchanged.
+
+| Section | What no longer applies |
+|---|---|
+| §A.3 | Observation v2: one `viruses` entry per Virus (up to 4), with `releaseInTicks` and `movesThisTick`; new fields `selfIndex` and `speed`. |
+| §A.1, §A.4, §A.6 | Every Virus runs its own copy of the Virus file, with its own context, `init`, time budget and termination streak. |
+| §A.8 | New action source `resting`: a Virus that is not released yet, or rests for its speed, STAYs and is not asked. |
+| §B, §A.7 | Six more streams, for Viruses 2 to 4. The four streams here and their known answers are unchanged; Virus 1 uses the `virus.*` ones. |
+| §D | `GameState.viruses[]` replaces `virus`; `resolveTick` takes `{runner, viruses}`; `buildObservation`, `availableMoves`, `fallbackAction` and the `teleport`, `freeze` and `manual` primitives take a Virus `index`; four more exports (`virusMoves`, `releaseInTicks`, `speedAllows`, `streamNameFor`). Virus events carry `index`, `capture` carries `by`, and `power_end` has the cause `runner_captured`. |
+| §E | `teleport`, `setFrozen`, `setManual` and `setManualDirection` take an optional Virus `index`; `SessionView` has `game.viruses[]`, `game.virusSpeedPercent`, `agents.virus.virusIndex` and `pending[].index`. |
+| §F | Virus payloads name their Virus in `index`. |
+| §G | Record 0.2.0: one action triple per Virus in each tick, and `index` on Virus interventions. |
+| Shared types | `SETTINGS_BOUNDS` gains `virusCount`, `virusSpeedPercent` and `virusReleaseTicks`, and `powerPelletsEnabled` defaults to `true`; `examples/catalog.json` gains `starters`. |
+
+§C (map format v1) and §H (sandbox protocol) still apply as written.
 
 There are no HTTP endpoints. The app is browser-only, with no server (PRD Summary). The "API" here is six interfaces plus two shared code files:
 

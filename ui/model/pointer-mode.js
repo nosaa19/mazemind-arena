@@ -6,6 +6,7 @@
 // target is offered only while Running or Paused, and Edit only where map editing is allowed (Reference C).
 //
 // Every function is pure and returns the same object when nothing changes, so the view can compare identities.
+import { agentLabel } from './format.js';
 
 /** Tile tools paint a tile; placement tools move a spawn with a single click (AC-35). */
 export const TOOLS = Object.freeze([
@@ -65,15 +66,16 @@ export function teleportOffered(lifecycle) {
  * @property {string} tool   the selected tool id (kept in every mode, so it stays marked)
  * @property {string} mode   the selected mode id
  * @property {'runner' | 'virus' | null} role   the agent to teleport, in Teleport target only
+ * @property {number} index   which Virus to teleport (0 otherwise)
  */
 
 /** @returns {PointerState} */
 export function createPointerState() {
-  return Object.freeze({ kind: 'inspect', tool: DEFAULT_TOOL, mode: DEFAULT_MODE, role: null });
+  return Object.freeze({ kind: 'inspect', tool: DEFAULT_TOOL, mode: DEFAULT_MODE, role: null, index: 0 });
 }
 
-function make(kind, tool, mode, role) {
-  return Object.freeze({ kind, tool, mode, role });
+function make(kind, tool, mode, role, index = 0) {
+  return Object.freeze({ kind, tool, mode, role, index });
 }
 
 /**
@@ -108,12 +110,14 @@ export function selectMode(state, modeId, lifecycle) {
  * @param {PointerState} state
  * @param {'runner' | 'virus'} role
  * @param {string} lifecycle
+ * @param {number} [index] which Virus
  * @returns {PointerState}
  */
-export function startTeleport(state, role, lifecycle) {
+export function startTeleport(state, role, lifecycle, index = 0) {
   if ((role !== 'runner' && role !== 'virus') || !teleportOffered(lifecycle)) return state;
-  if (state.kind === 'teleport' && state.role === role) return make('inspect', state.tool, state.mode, null);
-  return make('teleport', state.tool, state.mode, role);
+  const i = role === 'virus' && Number.isInteger(index) && index >= 0 ? index : 0;
+  if (state.kind === 'teleport' && state.role === role && state.index === i) return make('inspect', state.tool, state.mode, null);
+  return make('teleport', state.tool, state.mode, role, i);
 }
 
 /** Esc: back to Inspect (AC-86). The tool and mode stay selected. */
@@ -141,15 +145,13 @@ export function effectiveAction(state) {
   return isPlacementTool(state.tool) ? 'place' : state.mode;
 }
 
-const ROLE_NAMES = Object.freeze({ runner: 'Runner', virus: 'Virus' });
-
 /**
  * The visible pointer-mode label (AC-86): "Inspect", "Edit — Wall · Draw", "Edit — Runner spawn",
- * "Teleport target — Virus".
+ * "Teleport target — Virus 2".
  * @param {PointerState} state
  */
 export function pointerModeLabel(state) {
-  if (state.kind === 'teleport') return `Teleport target — ${ROLE_NAMES[state.role] ?? String(state.role)}`;
+  if (state.kind === 'teleport') return `Teleport target — ${agentLabel(state.role, state.role === 'virus' ? state.index : null)}`;
   if (state.kind !== 'edit') return 'Inspect';
   const tool = toolById(state.tool);
   if (tool === null) return 'Edit';
@@ -216,9 +218,9 @@ export function modeOptions(state, lifecycle) {
  * @param {PointerState} state
  * @param {number} x
  * @param {number} y
- * @returns {{ command: { kind: 'teleport', role: 'runner' | 'virus', x: number, y: number }, next: PointerState } | null}
+ * @returns {{ command: { kind: 'teleport', role: 'runner' | 'virus', index: number, x: number, y: number }, next: PointerState } | null}
  */
 export function teleportTarget(state, x, y) {
   if (state.kind !== 'teleport' || !Number.isInteger(x) || !Number.isInteger(y)) return null;
-  return { command: Object.freeze({ kind: 'teleport', role: state.role, x, y }), next: cancelPointerMode(state) };
+  return { command: Object.freeze({ kind: 'teleport', role: state.role, index: state.index, x, y }), next: cancelPointerMode(state) };
 }

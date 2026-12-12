@@ -1,6 +1,8 @@
-// Game state (AC-3; data-model §2). GameState holds exactly the AC-3 fields and nothing else: host metrics,
-// timings, sequence numbers, lastAction, the manual direction, the seed and the config are passed in as
-// arguments where needed. Keys are created in the canonical order that serializeState writes.
+// Game state (AC-3; data-model §2; rules 2.0.0). GameState holds exactly the AC-3 fields and nothing else: host
+// metrics, timings, sequence numbers, lastAction, the manual direction, the seed and the config are passed in as
+// arguments where needed. Keys are created in the canonical order that serializeState writes. `viruses` has one
+// entry per Virus (`config.virusCount`), in index order; they all start on the map's one Virus spawn.
+import { MAX_VIRUSES } from '../contract/constants.js';
 import { validateMap } from './validate.js';
 
 /**
@@ -19,11 +21,22 @@ export function createGameState(map, config) {
   if (!Number.isInteger(config.initialLives)) {
     throw new RangeError(`config.initialLives must be an integer, got ${String(config.initialLives)}`);
   }
+  const count = config.virusCount;
+  if (!Number.isInteger(count) || count < 1 || count > MAX_VIRUSES) {
+    throw new RangeError(`config.virusCount must be an integer from 1 to ${MAX_VIRUSES}, got ${String(count)}`);
+  }
+  if (!Number.isInteger(config.virusReleaseTicks) || config.virusReleaseTicks < 0) {
+    throw new RangeError(`config.virusReleaseTicks must be an integer >= 0, got ${String(config.virusReleaseTicks)}`);
+  }
+  const viruses = [];
+  for (let index = 0; index < count; index += 1) {
+    viruses.push(virusAgentAt(map.spawns.virus, releaseTickFor(0, index, config)));
+  }
   return {
     tick: 0,
     map: { width: map.width, height: map.height, rows: map.rows.slice() },
     runner: agentAt(map.spawns.runner),
-    virus: agentAt(map.spawns.virus),
+    viruses,
     score: 0,
     lives: config.initialLives,
     powerTicks: 0,
@@ -42,6 +55,23 @@ function agentAt(spawn) {
   return { x: spawn.x, y: spawn.y, spawnX: spawn.x, spawnY: spawn.y, frozen: false, manual: false };
 }
 
+function virusAgentAt(spawn, releaseTick) {
+  return { ...agentAt(spawn), vulnerable: false, releaseTick };
+}
+
+/**
+ * The first tick on which the Virus at `index` may move, when the team is (re)released from the spawn at tick
+ * `from`: at the start of a game (0) and after each Runner capture. Virus 1 leaves at once, the others follow
+ * `config.virusReleaseTicks` apart.
+ * @param {number} from
+ * @param {number} index
+ * @param {import('../contract/types.js').GameConfig} config
+ * @returns {number}
+ */
+export function releaseTickFor(from, index, config) {
+  return from + index * config.virusReleaseTicks;
+}
+
 /**
  * A structural copy with the same key order. Engine functions copy, change the copy, and return it, so their
  * inputs are never mutated (row strings are immutable and shared).
@@ -53,7 +83,7 @@ export function cloneState(state) {
     tick: state.tick,
     map: { width: state.map.width, height: state.map.height, rows: state.map.rows.slice() },
     runner: { ...state.runner },
-    virus: { ...state.virus },
+    viruses: state.viruses.map((v) => ({ ...v })),
     score: state.score,
     lives: state.lives,
     powerTicks: state.powerTicks,
@@ -62,11 +92,22 @@ export function cloneState(state) {
 }
 
 /**
+ * The agent `role` (and, for a Virus, `index`). Throws RangeError for an unknown role or a missing Virus.
+ * @param {import('../contract/types.js').GameState} state
  * @param {string} role
- * @returns {'runner' | 'virus'}
+ * @param {number} [index] 0 for the Runner
+ * @returns {import('../contract/types.js').AgentState}
  */
-export function otherRole(role) {
-  if (role === 'runner') return 'virus';
-  if (role === 'virus') return 'runner';
+export function agentOf(state, role, index = 0) {
+  if (role === 'runner') {
+    if (index !== 0) throw new RangeError(`The Runner has no index ${String(index)}`);
+    return state.runner;
+  }
+  if (role === 'virus') {
+    if (!Number.isInteger(index) || index < 0 || index >= state.viruses.length) {
+      throw new RangeError(`No Virus at index ${String(index)} (this game has ${state.viruses.length})`);
+    }
+    return state.viruses[index];
+  }
   throw new RangeError(`Unknown role: ${String(role)}`);
 }

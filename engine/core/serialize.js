@@ -5,6 +5,8 @@
 // (a fraction, NaN, undefined, a missing field) is a programming error and throws TypeError.
 
 const AGENT_KEYS = Object.freeze(['x', 'y', 'spawnX', 'spawnY', 'frozen', 'manual']);
+const VIRUS_KEYS = Object.freeze([...AGENT_KEYS, 'vulnerable', 'releaseTick']);
+const BOOLEAN_KEYS = Object.freeze(['frozen', 'manual', 'vulnerable']);
 const COUNTER_KEYS = Object.freeze(['runnerInvalidMoves', 'virusInvalidMoves', 'runnerCaught', 'virusCaught',
   'foodCollected', 'pelletsCollected']);
 
@@ -42,8 +44,8 @@ function canonicalState(state) {
   return {
     tick: int(s.tick, 'tick'),
     map: { width, height, rows },
-    runner: agent(s.runner, 'runner'),
-    virus: agent(s.virus, 'virus'),
+    runner: agent(s.runner, 'runner', AGENT_KEYS),
+    viruses: viruses(s.viruses),
     score: int(s.score, 'score'),
     lives: int(s.lives, 'lives'),
     powerTicks: int(s.powerTicks, 'powerTicks'),
@@ -51,11 +53,17 @@ function canonicalState(state) {
   };
 }
 
-function agent(value, label) {
+function viruses(value) {
+  if (!Array.isArray(value) || value.length === 0) throw new TypeError('viruses must be a non-empty array');
+  // Array.from visits holes too, so a sparse array is a missing agent, not a silently dropped one.
+  return Array.from(value, (v, i) => agent(v, `viruses[${i}]`, VIRUS_KEYS));
+}
+
+function agent(value, label, keys) {
   const a = object(value, label);
   const out = {};
-  for (const key of AGENT_KEYS) {
-    out[key] = key === 'frozen' || key === 'manual' ? bool(a[key], `${label}.${key}`) : int(a[key], `${label}.${key}`);
+  for (const key of keys) {
+    out[key] = BOOLEAN_KEYS.includes(key) ? bool(a[key], `${label}.${key}`) : int(a[key], `${label}.${key}`);
   }
   return out;
 }

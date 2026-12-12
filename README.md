@@ -1,7 +1,9 @@
 # MazeMind Arena
 
 MazeMind Arena is a browser-based maze arena for learning algorithms. Students write two autonomous agents in
-plain JavaScript: the **Runner**, which collects food and avoids capture, and the **Virus**, which hunts the Runner.
+plain JavaScript: the **Runner**, which collects food and avoids capture, and the **Virus**, which hunts the Runner as
+a team of up to four Viruses (each runs its own copy of the Virus file; they are slower than the Runner and leave
+their spawn one at a time).
 A **Game Master** runs the match live from a control center: pause, change speed, teleport or freeze agents,
 steer them by hand, and redraw the maze while the game is running. Every intervention is logged.
 
@@ -47,6 +49,9 @@ Each role is **one plain JavaScript file** (`runner.js` or `virus.js`) that defi
 returning `"UP"`, `"DOWN"`, `"LEFT"`, `"RIGHT"` or `"STAY"`. Top-level variables persist for the whole game, and an
 optional `init(state)` runs before the first move. No `import`/`require`, at most 256 KB.
 
+- Starter files that move at random, with comments on `decideMove` and `state`:
+  [`examples/starter-runner.js`](examples/starter-runner.js) and [`examples/starter-virus.js`](examples/starter-virus.js).
+  The app's Players panel offers them as `runner.js` and `virus.js` downloads.
 - Student API and observation schema: [`docs/algorithm-api.md`](docs/algorithm-api.md)
 - Map file format: [`docs/map-format.md`](docs/map-format.md)
 

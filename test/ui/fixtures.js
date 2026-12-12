@@ -32,6 +32,7 @@ export function agentView(overrides = {}) {
     status: 'random',
     reason: 'none',
     message: null,
+    virusIndex: null,
     loadMs: null,
     diagnostics: [],
     ...rest,
@@ -42,8 +43,17 @@ export function agentView(overrides = {}) {
 
 export const FILE_SELECTION = Object.freeze({ kind: 'file', name: 'runner.js', size: 2150, exampleId: null, sha256: 'a'.repeat(64) });
 
+/**
+ * A GameView. One Virus by default: `overrides.virus` changes Virus 1, and `overrides.viruses` (an array of
+ * overrides) builds a team on the shared Virus spawn.
+ */
 export function gameView(overrides = {}, map = DEFAULT_MAP) {
   const food = countFood(map);
+  const virusBase = (index) => ({
+    x: map.spawns.virus.x, y: map.spawns.virus.y, spawn: { ...map.spawns.virus }, frozen: false, manual: false,
+    manualDirection: null, index, vulnerable: false, releaseInTicks: 0, movesThisTick: true,
+  });
+  const team = overrides.viruses ?? [overrides.virus ?? {}];
   const base = {
     tick: 0,
     maxTicks: 3000,
@@ -56,15 +66,18 @@ export function gameView(overrides = {}, map = DEFAULT_MAP) {
     height: map.height,
     rows: map.rows,
     runner: { x: map.spawns.runner.x, y: map.spawns.runner.y, spawn: { ...map.spawns.runner }, frozen: false, manual: false, manualDirection: null },
-    virus: { x: map.spawns.virus.x, y: map.spawns.virus.y, spawn: { ...map.spawns.virus }, frozen: false, manual: false, manualDirection: null, vulnerable: false },
-    lastActions: { runner: null, virus: null },
+    virusSpeedPercent: 75,
+    lastActions: { runner: null, viruses: team.map(() => null) },
   };
+  const rest = { ...overrides };
+  delete rest.virus;
+  delete rest.viruses;
   return {
     ...base,
-    ...overrides,
+    ...rest,
     power: { ...base.power, ...(overrides.power ?? {}) },
     runner: { ...base.runner, ...(overrides.runner ?? {}) },
-    virus: { ...base.virus, ...(overrides.virus ?? {}) },
+    viruses: team.map((v, index) => ({ ...virusBase(index), ...v })),
   };
 }
 

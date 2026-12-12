@@ -36,7 +36,7 @@ const SAMPLES = {
     spawn_move: [{ seq: 3, role: 'virus', from: { x: 1, y: 1 }, to: { x: 4, y: 2 }, outcome: 'applied', reason: null }, 'Virus spawn moved (1, 1) → (4, 2)'],
     teleport: [{ seq: 4, role: 'runner', from: { x: 1, y: 1 }, to: { x: 4, y: 2 }, outcome: 'rejected', reason: 'wall' }, 'Teleport Runner to (4, 2) rejected: the target is a Wall'],
     freeze: [{ seq: 5, role: 'virus', on: true, outcome: 'applied' }, 'Freeze Virus'],
-    manual: [{ seq: 6, role: 'runner', on: true, outcome: 'applied', otherTurnedOff: true }, 'Manual control on: Runner (Virus released)'],
+    manual: [{ seq: 6, role: 'runner', on: true, outcome: 'applied', otherTurnedOff: true }, 'Manual control on: Runner (the other agent released)'],
     manual_direction: [{ seq: 7, role: 'runner', action: 'LEFT', outcome: 'applied', reason: null }, 'Steer Runner LEFT'],
   },
   game: {
@@ -47,8 +47,8 @@ const SAMPLES = {
     teleported: [{ from: { x: 1, y: 1 }, to: { x: 5, y: 5 }, role: 'runner' }, 'Runner teleported (1, 1) → (5, 5)'],
     food_collected: [{ at: { x: 2, y: 1 }, points: 10, role: 'runner' }, 'Food at (2, 1) — +10'],
     pellet_collected: [{ at: { x: 2, y: 1 }, points: 50, role: 'runner' }, 'Power pellet at (2, 1) — +50'],
-    power_start: [{ ticks: 40, role: 'virus' }, 'Virus vulnerable for 40 ticks'],
-    power_end: [{ cause: 'expired', role: 'virus' }, 'Virus no longer vulnerable (expired)'],
+    power_start: [{ ticks: 40, role: 'virus' }, 'Viruses vulnerable for 40 ticks'],
+    power_end: [{ cause: 'expired', role: 'virus' }, 'Viruses no longer vulnerable (expired)'],
     game_end: [{ reason: 'runner_out_of_lives', score: 1230, lives: 0, role: null }, 'Game over: Runner out of lives'],
   },
   agent: {
@@ -80,6 +80,21 @@ describe('row text (AC-54)', () => {
         expect(eventText(ev(category, type, payload)).text, `${group}/${type}`).toBe(text);
       }
     }
+  });
+
+  it('names the Virus an event is about (several Viruses, rules 2.0.0)', () => {
+    expect(eventText(ev('game', 'capture', { swap: false, by: [0, 2], at: { x: 3, y: 4 }, role: null })).text).toBe('Runner caught by Virus 1 and Virus 3 at (3, 4)');
+    expect(eventText(ev('game', 'virus_captured', { index: 1, at: { x: 3, y: 4 }, points: 200, role: 'virus' })).text).toBe('Virus 2 captured at (3, 4) — +200');
+    expect(eventText(ev('game', 'displaced', { index: 3, from: { x: 1, y: 1 }, to: { x: 1, y: 2 }, cause: 'edit', role: 'virus' })).text).toBe('Virus 4 displaced (1, 1) → (1, 2) (edit)');
+    expect(eventText(ev('game', 'power_end', { cause: 'runner_captured', role: 'virus' })).text).toBe('Viruses no longer vulnerable (Runner caught)');
+    expect(eventText(ev('game', 'power_end', { cause: 'virus_captured', role: 'virus' })).text).toBe('Viruses no longer vulnerable (all captured)');
+    expect(eventText(ev('gm', 'freeze', { seq: 5, role: 'virus', index: 2, on: true, outcome: 'applied' })).text).toBe('Freeze Virus 3');
+    expect(eventText(ev('gm', 'teleport', { seq: 4, role: 'virus', index: 1, from: { x: 1, y: 1 }, to: { x: 4, y: 2 }, outcome: 'applied', reason: null })).text)
+      .toBe('Teleport Virus 2 (1, 1) → (4, 2)');
+    // Agent events: a game-time Virus event carries its index; the load check is about the role.
+    expect(eventText(ev('virus', 'fallback', { index: 2, reason: 'timeout', message: 'late' })).text).toBe('Virus 3: fallback: timeout');
+    expect(eventText(ev('virus', 'loaded', { name: 'virus.js', loadMs: 5, hasInit: false })).text).toBe('Loaded virus.js in 5.0 ms');
+    expect(eventText(ev('system', 'host_stall', { index: 1, role: 'virus', lateMs: 30 })).text).toBe('Host stall (Virus 2)');
   });
 
   it('details carry messages, console text and the game-end score', () => {

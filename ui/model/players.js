@@ -5,7 +5,7 @@
 // labelled "random moves", never "fallbacks" (decision R-5). Metric text refreshes about METRIC_REFRESH_HZ times a
 // second (createMetricThrottle); names and statuses are always current.
 import { AGENT_STATUSES, FALLBACK_REASONS, METRIC_REFRESH_HZ } from '../../engine/contract/constants.js';
-import { formatBytes, formatInteger, formatMs, otherRole, roleLabel } from './format.js';
+import { agentLabel, formatBytes, formatInteger, formatMs, otherRole, roleLabel } from './format.js';
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
@@ -121,7 +121,8 @@ export function playerColumn(role, agent, metrics = agent.metrics) {
     statusLabel: statusLabel(agent.status),
     statusTone: hasOwn(STATUS_TONES, agent.status) ? STATUS_TONES[agent.status] : 'neutral',
     reason: agent.reason,
-    message: agent.message,
+    // The Virus column sums up every Virus; a message about one of them says which.
+    message: agent.message !== null && Number.isInteger(agent.virusIndex) ? `${agentLabel('virus', agent.virusIndex)}: ${agent.message}` : agent.message,
     warning: roleNameWarning(role, sel),
     diagnostics: agent.diagnostics,
     decisions: formatInteger(decisions),
@@ -136,6 +137,28 @@ export function playerColumn(role, agent, metrics = agent.metrics) {
     // The captures row is the Virus's (AC-31): how many times it caught the Runner.
     captures: role === 'virus' ? formatInteger(metrics.captures) : null,
   });
+}
+
+/**
+ * The starter files a visitor can download (a commented file that makes random moves), one per role in Runner,
+ * Virus order: the file name to save, the button text and its accessible name, and the status message after a
+ * download. Starters whose source could not be read are left out.
+ * @param {ReadonlyArray<{ role: string, file: string, text: string | null | undefined }>} starters
+ * @returns {ReadonlyArray<{ role: string, file: string, text: string, label: string, ariaLabel: string, done: string }>}
+ */
+export function starterDownloads(starters) {
+  const order = ['runner', 'virus'];
+  return Object.freeze(starters
+    .filter((s) => typeof s.text === 'string' && s.text.length > 0 && order.includes(s.role))
+    .sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role))
+    .map((s) => Object.freeze({
+      role: s.role,
+      file: s.file,
+      text: s.text,
+      label: s.file,
+      ariaLabel: `Download a starter ${roleLabel(s.role)} file, ${s.file} (random moves)`,
+      done: `Downloaded ${s.file}: a ${roleLabel(s.role)} that moves at random. Edit decideMove, then use “Load .js…” to play your version.`,
+    })));
 }
 
 /**

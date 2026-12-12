@@ -115,7 +115,7 @@ describe('mixed speeds equal the headless game (AC-11c)', () => {
     }
     t.session.stop();
     const ticks = t.session.getRecord().ticks.length;
-    const headless = playEngineGame({ map, config, seed, maxTicks: ticks, decide: (state, role) => fallbackResolved(state, role, seed) });
+    const headless = playEngineGame({ map, config, seed, maxTicks: ticks, decide: (state, role, _seed, index) => fallbackResolved(state, role, seed, 'none', index) });
     expect(ticks).toBe(480);
     expect(serializeState(replayRecord(t.session.getRecord()).state)).toBe(serializeState(headless.state));
     const live = t.events
@@ -129,7 +129,8 @@ describe('mixed speeds equal the headless game (AC-11c)', () => {
     const h = headless.state;
     expect(game.tick).toBe(h.tick);
     expect(game.rows).toEqual(h.map.rows);
-    expect([game.runner.x, game.runner.y, game.virus.x, game.virus.y]).toEqual([h.runner.x, h.runner.y, h.virus.x, h.virus.y]);
+    expect([game.runner.x, game.runner.y]).toEqual([h.runner.x, h.runner.y]);
+    expect(game.viruses.map((v) => [v.x, v.y])).toEqual(h.viruses.map((v) => [v.x, v.y]));
     expect([game.score, game.lives, game.power.vulnerableTicksRemaining]).toEqual([h.score, h.lives, h.powerTicks]);
   });
 });

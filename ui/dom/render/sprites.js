@@ -1,6 +1,7 @@
 // Agent sprites, original to MazeMind Arena (AC-14, AC-48, AC-56; CREDITS.md).
 // - The Runner is a teal rhombus with a dark chevron pointing where it last moved.
-// - The Virus is a magenta core with eight knobbed spikes.
+// - A Virus is a core with eight knobbed spikes, its number on the core. Each Virus of a team has its own colour
+//   (VIRUS_COLORS), and the number tells them apart without relying on colour.
 // Neither is a round mouth or a ghost shape.
 //
 // States never rely on colour alone (AC-48, AC-71): each has a badge and a change of shape.
@@ -24,6 +25,9 @@ export const SPRITE_COLORS = Object.freeze({
   ring: '#ffcc33',
   crack: '#ffffff',
 });
+
+/** One colour per Virus, by index: magenta, violet, coral, lime. */
+export const VIRUS_COLORS = Object.freeze(['#f06292', '#9575cd', '#ff7043', '#9ccc65']);
 
 const HEADING_ANGLE = Object.freeze({ RIGHT: 0, DOWN: Math.PI / 2, LEFT: Math.PI, UP: -Math.PI / 2 });
 
@@ -83,8 +87,11 @@ const BROKEN_SPIKES = Object.freeze([
 // The crack across the broken Virus's core, in core radii: the crack badge's zig-zag, top to bottom.
 const CORE_CRACK = Object.freeze([[-0.15, -1.1], [0.3, -0.3], [-0.3, 0.2], [0.2, 1.1]]);
 
-/** The Virus at fractional cell coordinates (x, y); `vulnerable` changes its shape. */
-export function drawVirus(g, x, y, s, { vulnerable = false } = {}) {
+/**
+ * A Virus at fractional cell coordinates (x, y); `vulnerable` changes its shape. `color` is its team colour and
+ * `label` (for example "2") is drawn on its core when the cell is big enough.
+ */
+export function drawVirus(g, x, y, s, { vulnerable = false, color = SPRITE_COLORS.virus, label = null } = {}) {
   const cx = (x + 0.5) * s;
   const cy = (y + 0.5) * s;
   const r = s * 0.42;
@@ -92,12 +99,13 @@ export function drawVirus(g, x, y, s, { vulnerable = false } = {}) {
   const spikeFrom = core * 0.95;
   if (vulnerable) {
     drawBrokenVirus(g, cx, cy, s, r, core, spikeFrom);
+    drawCoreLabel(g, cx, cy, s, core, label);
     return;
   }
   const knob = Math.max(1, r * 0.13);
   g.save();
-  g.strokeStyle = SPRITE_COLORS.virus;
-  g.fillStyle = SPRITE_COLORS.virus;
+  g.strokeStyle = color;
+  g.fillStyle = color;
   g.lineWidth = Math.max(1, s * 0.08);
   g.lineCap = 'round';
   for (const a of VIRUS_SPIKE_ANGLES) {
@@ -116,6 +124,19 @@ export function drawVirus(g, x, y, s, { vulnerable = false } = {}) {
   g.beginPath();
   g.arc(cx, cy, core, 0, Math.PI * 2);
   g.fill();
+  g.restore();
+  drawCoreLabel(g, cx, cy, s, core, label);
+}
+
+/** The Virus's number on its core, in dark ink; only from 14 device px cells up, where it stays legible. */
+function drawCoreLabel(g, cx, cy, s, core, label) {
+  if (label === null || label === undefined || s < 14) return;
+  g.save();
+  g.fillStyle = SPRITE_COLORS.virusInk;
+  g.font = `bold ${Math.round(core * 1.5)}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(String(label), cx, cy + core * 0.08);
   g.restore();
 }
 

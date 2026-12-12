@@ -13,6 +13,7 @@ const ROWS = Object.freeze([
   ['speed', 'Speed'],
   ['seed', 'Seed'],
   ['power', 'Power pellets'],
+  ['viruses', 'Viruses'],
   ['actualRate', 'Actual rate'],
 ]);
 
@@ -49,7 +50,7 @@ export function mountGameStatus(container) {
       for (const lifecycle of ['ready', 'running', 'paused', 'ended']) {
         if (lifecycle !== view.lifecycle) setClass(values.state, `is-${lifecycle}`, false);
       }
-      for (const key of ['tick', 'score', 'lives', 'food', 'speed', 'seed', 'power']) setText(values[key], s[key]);
+      for (const key of ['tick', 'score', 'lives', 'food', 'speed', 'seed', 'power', 'viruses']) setText(values[key], s[key]);
       // AC-72: shown only while the actual rate is more than 10% below the target.
       setHidden(rows.actualRate, s.actualRate === null);
       setText(rate, s.actualRate === null ? '' : `${s.actualRate} (target ${s.targetRate})`);

@@ -24,7 +24,12 @@ const MIXED = {
   },
 };
 
-/** The live GameState, rebuilt from the public view (power pellets off, so every collected pellet counts as food). */
+/**
+ * The live GameState, rebuilt from the public view. The games here turn power pellets off, so every collected pellet
+ * counts as food (the view has no pellet count).
+ * The view gives each Virus's `releaseInTicks`, not its `releaseTick`, so a released Virus's release tick is taken
+ * as the current tick; compare it with `released(state)`, which does the same to an engine state.
+ */
 function stateFromView(view) {
   const g = view.game;
   const agent = (a) => ({ x: a.x, y: a.y, spawnX: a.spawn.x, spawnY: a.spawn.y, frozen: a.frozen, manual: a.manual });
@@ -32,7 +37,7 @@ function stateFromView(view) {
     tick: g.tick,
     map: { width: g.width, height: g.height, rows: g.rows.slice() },
     runner: agent(g.runner),
-    virus: agent(g.virus),
+    viruses: g.viruses.map((v) => ({ ...agent(v), vulnerable: v.vulnerable, releaseTick: g.tick + v.releaseInTicks })),
     score: g.score,
     lives: g.lives,
     powerTicks: g.power.vulnerableTicksRemaining,
@@ -45,6 +50,11 @@ function stateFromView(view) {
       pelletsCollected: 0,
     },
   };
+}
+
+/** An engine state with every released Virus's release tick set to the current tick (what the view can show). */
+function released(state) {
+  return { ...state, viruses: state.viruses.map((v) => ({ ...v, releaseTick: Math.max(v.releaseTick, state.tick) })) };
 }
 
 /** Engine events as the Event Log shows them (the Stop's game_end is the runtime's own). */
@@ -62,7 +72,7 @@ function replayedEngineEvents(events) {
 }
 
 function playScriptedGame() {
-  const t = createTestSession({ config: { maxTicks: null, initialLives: 9 }, scripts: { mixed: MIXED } });
+  const t = createTestSession({ config: { maxTicks: null, initialLives: 9, powerPelletsEnabled: false }, scripts: { mixed: MIXED } });
   t.session.selectAgent('runner', { kind: 'file', name: 'runner.js', size: 99, text: 'fake:mixed', sha256: SHA });
   t.time.runAll();
   t.session.start();
@@ -80,6 +90,7 @@ function playScriptedGame() {
   expect(t.eventsOf('game', 'displaced').map((e) => e.payload.cause)).toEqual(['edit']);
   t.session.teleport('virus', 1, 1);
   t.session.teleport('runner', 1, 1);
+  t.session.teleport('virus', 19, 1, 2);
   t.session.setFrozen('virus', true);
   t.session.resume();
   // Running: queued interventions, manual moves, an undo.
@@ -104,13 +115,17 @@ describe('record → replay (AC-55)', () => {
   it('re-simulates the game from the record alone: same state, same engine events, same outcomes', () => {
     const t = playScriptedGame();
     const record = deepFreeze(t.session.getRecord());
+    // One [action, source, reason] triple for the Runner, then one per Virus (4 by default).
+    expect(record.ticks.every((e) => e.length === 15)).toBe(true);
     const reasons = new Set(record.ticks.flatMap((e) => [e[2], e[5]]));
     for (const reason of ['exception', 'invalid_return', 'timeout', 'none']) expect(reasons.has(reason)).toBe(true);
     expect(record.ticks.some((e) => e[1] === 'manual')).toBe(true);
     expect(record.ticks.some((e) => e[4] === 'frozen')).toBe(true);
-    expect(record.interventions.map((e) => e.type)).toEqual(['setCells', 'teleport', 'teleport', 'freeze', 'freeze', 'manual',
-      'manualDirection', 'manualDirection', 'manualDirection', 'manual', 'setCells', 'stop']);
-    expect(record.interventions[10]).toMatchObject({ type: 'setCells', origin: 'undo', outcome: 'applied' });
+    expect(record.ticks.some((e) => e[13] === 'resting')).toBe(true);
+    expect(record.interventions.map((e) => e.type)).toEqual(['setCells', 'teleport', 'teleport', 'teleport', 'freeze', 'freeze',
+      'manual', 'manualDirection', 'manualDirection', 'manualDirection', 'manual', 'setCells', 'stop']);
+    expect(record.interventions[3]).toMatchObject({ type: 'teleport', role: 'virus', index: 2, outcome: 'applied' });
+    expect(record.interventions[11]).toMatchObject({ type: 'setCells', origin: 'undo', outcome: 'applied' });
     expect(record.end).toMatchObject({ reason: 'stopped_by_gm' });
     expect(t.eventsOf('system', 'intervention_dropped')).toHaveLength(1);
 
@@ -119,7 +134,7 @@ describe('record → replay (AC-55)', () => {
     expect(t.factory.contexts.length).toBe(contextsBefore);
 
     expect(replay.endReason).toBe('stopped_by_gm');
-    expect(serializeState(replay.state)).toBe(serializeState(stateFromView(t.view())));
+    expect(serializeState(released(replay.state))).toBe(serializeState(stateFromView(t.view())));
     expect(replayedEngineEvents(replay.events)).toEqual(liveEngineEvents(t.events));
 
     expect(replay.outcomes).toHaveLength(record.interventions.length);
@@ -147,7 +162,7 @@ describe('record → replay (AC-55)', () => {
   });
 
   it('replays a natural end to the same end reason and final tick', () => {
-    const t = createTestSession({ config: { maxTicks: 250, initialLives: 2 } });
+    const t = createTestSession({ config: { maxTicks: 250, initialLives: 2, powerPelletsEnabled: false } });
     t.session.start();
     t.runUntilLifecycle('ended');
     const record = deepFreeze(t.session.getRecord());
@@ -155,7 +170,7 @@ describe('record → replay (AC-55)', () => {
     expect(replay.endReason).toBe(t.view().endReason);
     expect(replay.state.tick).toBe(t.view().game.tick);
     expect(record.end).toEqual({ boundary: t.view().game.tick, reason: t.view().endReason });
-    expect(serializeState(replay.state)).toBe(serializeState(stateFromView(t.view())));
+    expect(serializeState(released(replay.state))).toBe(serializeState(stateFromView(t.view())));
   });
 
   it('replays a record taken while the game is still running (end null)', () => {

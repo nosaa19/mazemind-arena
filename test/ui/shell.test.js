@@ -164,7 +164,9 @@ describe('FE-13 … FE-15 wiring', () => {
     const main = code('ui/dom/main.js');
     expect(main).toContain('mountMaze(');
     expect(main).toContain('mountEventLog(');
-    expect(main).toMatch(/header\.onDocs\(mountDocsDialog\(/);
+    // One docs dialog, shared by the header link and the Players help line.
+    expect(main).toMatch(/ctx\.dialogs\.docs = mountDocsDialog\(/);
+    expect(main).toMatch(/header\.onDocs\(ctx\.dialogs\.docs\)/);
     expect(main).not.toMatch(/placeholder/i);
     expect(() => statSync(path.join(ROOT, 'ui/dom/panels/placeholders.js'))).toThrow();
   });

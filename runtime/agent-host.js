@@ -1,5 +1,7 @@
-// Agent host: one per role (architecture "Control flow" §2 and §4; api-contract §A.4, §A.6, §A.8, §H.2;
-// AC-13, AC-19, AC-23, AC-24, AC-26, AC-30, AC-69, AC-80, AC-83).
+// Agent host: one per agent (architecture "Control flow" §2 and §4; api-contract §A.4, §A.6, §A.8, §H.2;
+// AC-13, AC-19, AC-23, AC-24, AC-26, AC-30, AC-69, AC-80, AC-83). The Runner has one host; each Virus has its own
+// (rules 2.0.0), so every Virus runs its own copy of the Virus program with its own variables, time budget and
+// PRNG stream. Only Virus 1's host (index 0) runs the load check; the others `adopt` its selection and verdict.
 //
 // It owns the role's sandbox contexts and enforces every timing rule, using only the injected clock, scheduler and
 // executor factory (ADR-008: callbacks, no Promises). It knows nothing about the engine state: it answers
@@ -16,7 +18,7 @@ import {
   CONSOLE_LINES_PER_TICK, HARD_LIMIT_MIN_MS, HARD_LIMIT_TIMEOUT_MULTIPLIER, HOST_STALL_THRESHOLD_MS, INIT_TIMEOUT_MS,
   MAX_CONSECUTIVE_CRASH_RECOVERIES, MAX_CONSECUTIVE_TERMINATIONS, ONSET_ONLY_REASONS, REPLY_ALLOWANCE_MS,
 } from '../engine/contract/constants.js';
-import { deriveStreamKey, mulberry32At } from '../engine/index.js';
+import { deriveStreamKey, mulberry32At, streamNameFor } from '../engine/index.js';
 import { describeSyntaxError, truncateMessage } from './agent-source.js';
 import { RANDOM_AGENT_NAME } from './record.js';
 import { bootMessage, decideMessage, validateSandboxMessage } from './sandbox/protocol.js';
@@ -83,6 +85,7 @@ function bootFailureMessage(message) {
 /**
  * @param {object} options
  * @param {'runner' | 'virus'} options.role
+ * @param {number} [options.index] which Virus this host runs (0 for the Runner); game-time Virus events carry it
  * @param {import('../engine/contract/types.js').Clock} options.clock
  * @param {import('../engine/contract/types.js').Scheduler} options.scheduler
  * @param {import('../engine/contract/types.js').ExecutorFactory} options.executorFactory
@@ -90,7 +93,7 @@ function bootFailureMessage(message) {
  * @param {() => void} [options.changed] called after any change to what getSnapshot() returns
  * @param {(fn: Function) => Function} [options.guard] wraps executor callbacks (the session runs each in a turn)
  */
-export function createAgentHost({ role, clock, scheduler, executorFactory, emit, changed = () => {}, guard = (fn) => fn }) {
+export function createAgentHost({ role, index = 0, clock, scheduler, executorFactory, emit, changed = () => {}, guard = (fn) => fn }) {
   let selection = randomSelection();
   let verdict = RANDOM_VERDICT;
   let check = null;
@@ -107,7 +110,10 @@ export function createAgentHost({ role, clock, scheduler, executorFactory, emit,
     changed();
   }
 
-  const emitAgent = (type, payload, tick, gameGen) => emit(role, type, payload, { tick, gameGen });
+  // Game-time events of a Virus name the Virus; the load check belongs to the role, so its events do not.
+  const tagged = (payload, gameGen) => (role === 'virus' && gameGen !== null ? { index, ...payload } : payload);
+  const emitAgent = (type, payload, tick, gameGen) => emit(role, type, tagged(payload, gameGen), { tick, gameGen });
+  const studentStream = streamNameFor(role, index, 'student');
   const gameWhere = () => (game === null ? { tick: null, gameGen: null } : { tick: game.tick, gameGen: game.gameGen });
 
   function clear(handle) {
@@ -183,7 +189,7 @@ export function createAgentHost({ role, clock, scheduler, executorFactory, emit,
       return;
     }
     check = { token, ctxGen, executor, startedAt, evaluated: false, timer: null, protocolErrorLogged: false };
-    const studentKey = deriveStreamKey(seed, `${role}.student`, 0);
+    const studentKey = deriveStreamKey(seed, studentStream, 0);
     const posted = safePost(executor, bootMessage({
       gameGen: 0, ctxGen, mode: 'check', studentKey, rngCheck: mulberry32At(studentKey, 0), init: null,
     }));
@@ -193,6 +199,20 @@ export function createAgentHost({ role, clock, scheduler, executorFactory, emit,
       return;
     }
     check.timer = scheduler.setTimeout(() => onCheckBudget(token), INIT_TIMEOUT_MS);
+    touch();
+  }
+
+  /**
+   * Takes another host's selection and load-check verdict without a check of its own: Viruses 2 to 4 run the
+   * program that Virus 1's host checked. Called before each startGame (Start is gated until that check ends).
+   * @param {{ selection: object, verdict: object }} from the other host's getSnapshot()
+   */
+  function adopt(from) {
+    if (disposed) return;
+    cancelCheck();
+    if (selection === from.selection && verdict === from.verdict) return;
+    selection = from.selection;
+    verdict = from.verdict;
     touch();
   }
 
@@ -353,7 +373,7 @@ export function createAgentHost({ role, clock, scheduler, executorFactory, emit,
       recovering: reason === 'recovered', lastReqId: 0,
     };
     game.context = ctx;
-    const studentKey = deriveStreamKey(game.seed, `${role}.student`, contextIndex);
+    const studentKey = deriveStreamKey(game.seed, studentStream, contextIndex);
     const posted = safePost(executor, bootMessage({
       gameGen: game.gameGen, ctxGen, mode: 'game', studentKey, rngCheck: mulberry32At(studentKey, 0),
       init: { observation: { ...observation, reason } },
@@ -450,7 +470,7 @@ export function createAgentHost({ role, clock, scheduler, executorFactory, emit,
     ctx.phase = 'idle';
     if (ctx.recovering) emitAgent('recovered', { contextIndex: ctx.contextIndex }, game.tick, game.gameGen);
     if (message.lockdownGaps.length > 0 || message.rngMismatch) {
-      emit('system', 'sandbox_diagnostic', { role, gaps: message.lockdownGaps, rngMismatch: message.rngMismatch }, gameWhere());
+      emit('system', 'sandbox_diagnostic', tagged({ role, gaps: message.lockdownGaps, rngMismatch: message.rngMismatch }, game.gameGen), gameWhere());
     }
     finishStarting();
   }
@@ -649,7 +669,7 @@ export function createAgentHost({ role, clock, scheduler, executorFactory, emit,
     const lateMs = clock.now() - p.deadlineDue;
     if (lateMs > HOST_STALL_THRESHOLD_MS) {
       // The host itself was stalled (AC-83): process replies already waiting first, then judge.
-      emit('system', 'host_stall', { role, lateMs }, gameWhere());
+      emit('system', 'host_stall', tagged({ role, lateMs }, game.gameGen), gameWhere());
       p.stallTimer = scheduler.defer(() => judgeTimeout(p));
       return;
     }
@@ -716,7 +736,9 @@ export function createAgentHost({ role, clock, scheduler, executorFactory, emit,
 
   return {
     role,
+    index,
     select,
+    adopt,
     startGame,
     beginBoundary,
     request,

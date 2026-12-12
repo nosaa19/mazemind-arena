@@ -4,10 +4,13 @@
 //   Stop. Stop, and Restart while Running or Paused, ask in a <dialog>; the game keeps ticking underneath.
 // - Simulation speed: 0.25× … 4×, in every state.
 // - Per agent: Teleport (enters Teleport-target mode on the maze), Freeze and Manual control, with pending labels
-//   ("Freezing…") until the toggle applies at the next boundary.
+//   ("Freezing…") until the toggle applies at the next boundary. The Virus row has a "Virus 1–4" picker: its three
+//   controls act on the picked Virus.
 // - Settings (a <dialog>) and the "Keyboard shortcuts" switch for the P key (WCAG 2.1.4).
 // Unavailable controls stay focusable with aria-disabled and show their reason. Nothing is rebuilt after mount.
 import { ROLES, SPEEDS } from '../../../engine/contract/constants.js';
+import { virusChoices } from '../../model/controls.js';
+import { agentLabel } from '../../model/format.js';
 import { rejectionMessage } from '../../model/validation-messages.js';
 import { startTeleport } from '../../model/pointer-mode.js';
 import { controlButton, el, panelFrame, reasonLine, setAttr, setClass, setHidden, setText, statusRegion, uid } from '../dom.js';
@@ -92,6 +95,14 @@ export function mountGmControls(container, ctx) {
   // --- agents ---------------------------------------------------------------------------------------------------
   const agentReasons = reasonLine();
   const agentControls = {};
+  const nameOf = (role, index) => (role === 'runner' ? 'the Runner' : agentLabel('virus', index));
+  // The Virus picker: which Virus the Virus row's controls act on. Its options follow the number of Viruses.
+  const virusPicker = el('select', {
+    class: 'virus-picker',
+    attrs: { id: uid('virus-picker'), 'aria-label': 'Virus to control' },
+    on: { change: (event) => ctx.ui.setVirusIndex(Number(event.target.value)) },
+  });
+  let pickerCount = 0;
   const agentRows = ROLES.map((role) => {
     const teleport = controlButton({
       label: 'Teleport',
@@ -99,7 +110,8 @@ export function mountGmControls(container, ctx) {
       className: 'btn btn-small',
       onClick: () => {
         const view = session.getView();
-        ctx.ui.setPointer(startTeleport(ctx.ui.pointer, role, view.lifecycle));
+        const control = ctx.controls().teleport[role];
+        ctx.ui.setPointer(startTeleport(ctx.ui.pointer, role, view.lifecycle, control.index));
         if (ctx.maze !== null && ctx.ui.pointer.kind === 'teleport') ctx.maze.focus();
       },
     });
@@ -109,7 +121,7 @@ export function mountGmControls(container, ctx) {
       className: 'btn btn-small',
       onClick: () => {
         const control = ctx.controls().freeze[role];
-        if (control.enabled) report(session.setFrozen(role, control.nextOn), `Freeze ${ROLE_NAMES[role]}`);
+        if (control.enabled) report(session.setFrozen(role, control.nextOn, control.index), `Freeze ${nameOf(role, control.index)}`);
       },
     });
     const manual = controlButton({
@@ -119,8 +131,8 @@ export function mountGmControls(container, ctx) {
       onClick: () => {
         const control = ctx.controls().manual[role];
         if (!control.enabled) return;
-        const result = session.setManual(role, control.nextOn);
-        report(result, `Manual control of the ${ROLE_NAMES[role]}`);
+        const result = session.setManual(role, control.nextOn, control.index);
+        report(result, `Manual control of ${nameOf(role, control.index)}`);
         // AC-52: turning manual control on moves focus to the maze, where the steering keys work.
         if (result.ok && control.nextOn && ctx.maze !== null) ctx.maze.focus();
       },
@@ -129,9 +141,11 @@ export function mountGmControls(container, ctx) {
     agentReasons.track(freeze, 'Freeze');
     agentReasons.track(manual, 'Manual control');
     agentControls[role] = { teleport, freeze, manual };
+    const name = role === 'virus'
+      ? el('span', { class: 'agent-name' }, [icon(role), virusPicker])
+      : el('span', { class: 'agent-name' }, [icon(role), el('span', { text: ROLE_NAMES[role] })]);
     return el('div', { class: `agent-row role-${role}`, attrs: { role: 'group', 'aria-label': ROLE_NAMES[role] } }, [
-      el('span', { class: 'agent-name' }, [icon(role), el('span', { text: ROLE_NAMES[role] })]),
-      teleport.el, freeze.el, manual.el,
+      name, teleport.el, freeze.el, manual.el,
     ]);
   });
   const agentGroup = el('div', { class: 'control-group' }, [
@@ -186,11 +200,20 @@ export function mountGmControls(container, ctx) {
         if (input.checked !== checked) input.checked = checked;
       }
 
+      const count = virusChoices(view);
+      if (count !== pickerCount) {
+        pickerCount = count;
+        virusPicker.replaceChildren(...Array.from({ length: count }, (_, i) => el('option', { attrs: { value: String(i) }, text: agentLabel('virus', i) })));
+      }
+      if (virusPicker.value !== String(controls.virusIndex)) virusPicker.value = String(controls.virusIndex);
+      if (ctx.ui.virusIndex !== controls.virusIndex) ctx.ui.setVirusIndex(controls.virusIndex);
+
       const pointer = ctx.ui.pointer;
       for (const role of ROLES) {
         const c = agentControls[role];
         const t = controls.teleport[role];
-        c.teleport.update({ enabled: t.enabled, reason: t.reason, label: t.label, pressed: pointer.kind === 'teleport' && pointer.role === role });
+        const teleporting = pointer.kind === 'teleport' && pointer.role === role && (role === 'runner' || pointer.index === t.index);
+        c.teleport.update({ enabled: t.enabled, reason: t.reason, label: t.label, pressed: teleporting });
         // Freeze and Manual name the action they take ("Unfreeze", "Release control"), so they are not
         // aria-pressed toggles (a pressed "Unfreeze" reads backwards); the on state is a visual mark plus the label.
         const f = controls.freeze[role];

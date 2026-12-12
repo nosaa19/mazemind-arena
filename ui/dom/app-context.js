@@ -12,15 +12,18 @@ import { createPointerState } from '../model/pointer-mode.js';
  * @param {ReturnType<import('../model/library.js').createLibrary>} deps.library
  * @param {ReturnType<import('../model/event-store.js').createEventStore>} deps.eventStore
  * @param {Array<{ id: string, role: 'runner' | 'virus', name: string, file: string, text: string, sha256: string | null }>} deps.examples
+ * @param {Array<{ role: 'runner' | 'virus', file: string, text: string }>} [deps.starters] the random-move starter files
+ *   to download, saved under `file`
  * @param {Array<{ id: string, map: import('../../engine/contract/types.js').MapData }>} deps.bundled
  * @param {string} deps.repositoryUrl
  * @param {() => void} deps.markDirty
  */
-export function createAppContext({ session, library, eventStore, examples, bundled, repositoryUrl, markDirty }) {
+export function createAppContext({ session, library, eventStore, examples, starters = [], bundled, repositoryUrl, markDirty }) {
   const eventListeners = new Set();
   let renderErrorLogged = false;
   let pointer = createPointerState();
   let shortcutsEnabled = true;
+  let virusIndex = 0;
   let libraryVersion = 0;
   let selectedEntryId = null;
   let lastRejection = null;
@@ -30,13 +33,14 @@ export function createAppContext({ session, library, eventStore, examples, bundl
     library,
     eventStore,
     examples,
+    starters,
     bundled,
     repositoryUrl,
     markDirty,
 
     /** Controls for the view as it is right now (used at click time, so a stale frame never sends a command). */
     controls() {
-      return controlStates(session.getView(), { libraryAvailable: library.available });
+      return controlStates(session.getView(), { libraryAvailable: library.available, virusIndex });
     },
 
     ui: {
@@ -51,6 +55,15 @@ export function createAppContext({ session, library, eventStore, examples, bundl
       },
       get shortcutsEnabled() {
         return shortcutsEnabled;
+      },
+      /** The Virus picked in GM Controls (index); its Teleport, Freeze and Manual controls act on it. */
+      get virusIndex() {
+        return virusIndex;
+      },
+      setVirusIndex(index) {
+        if (!Number.isInteger(index) || index < 0 || index === virusIndex) return;
+        virusIndex = index;
+        markDirty();
       },
       setShortcutsEnabled(on) {
         shortcutsEnabled = on === true;
@@ -92,6 +105,8 @@ export function createAppContext({ session, library, eventStore, examples, bundl
       newMap: async () => null,
       /** @type {(options: object) => Promise<string | null>} */
       mapName: async () => null,
+      /** @type {(() => void) | null} the in-app Algorithm API docs; null until mounted (links then open the file) */
+      docs: null,
     },
 
     /** Shared actions, filled in by the panels that own them (the keyboard shortcuts call these too). */

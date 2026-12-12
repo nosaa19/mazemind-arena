@@ -82,7 +82,7 @@ describe('one status message per rejection (AC-35, AC-50, AC-87)', () => {
     expect(rejectionMessage(logEvent('gm', 'undo', { cells: [], rejectedCells: [], outcome: 'rejected', reason: 'nothing_to_undo' })))
       .toBe('Undo rejected: nothing to undo.');
     expect(rejectionMessage(logEvent('gm', 'teleport', { role: 'runner', from: { x: 1, y: 1 }, to: { x: 4, y: 4 }, outcome: 'rejected', reason: 'occupied' })))
-      .toBe('Teleport of the Runner to (4, 4) rejected: the other agent is there.');
+      .toBe('Teleport of the Runner to (4, 4) rejected: the cell is taken (the Runner and a Virus never share a cell).');
     expect(rejectionMessage(logEvent('gm', 'spawn_move', { role: 'virus', from: { x: 1, y: 1 }, to: { x: 0, y: 0 }, outcome: 'rejected', reason: 'wall' })))
       .toBe('Virus spawn move to (0, 0) rejected: the target is a Wall.');
     expect(rejectionMessage(logEvent('gm', 'manual_direction', { role: 'virus', action: 'UP', outcome: 'rejected', reason: 'not_manual' })))
